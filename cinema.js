@@ -1,130 +1,331 @@
-import {createCamera,cameraLensPosition} from "./camera.js";
-const one=s=>document.querySelector(s);
-const all=s=>Array.from(document.querySelectorAll(s));
-const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v));
-const mix=(a,b,t)=>a+(b-a)*t;
-const ease=t=>t*t*(3-2*t);
-const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-const optic=one("#optic"),camera=createCamera(one("#optic-canvas"));
-const rings=one(".optic-rings"),light=one(".light-field"),beam=one("#beam"),gradient=one("#beam-gradient");
-const hero=one(".hero"),copy=one(".hero-content"),photo=one(".hero-photo"),shutter=one(".hero-shutter"),heroAccent=one(".hero h1 em");
-const central=one("#central"),plan=one("#plan-box"),tracked=all(".stage"),links=all("#nav a");
-const topOf=node=>node.getBoundingClientRect().top+scrollY;
-let w,h,mobile,positions=[],cues=[],exposures=[],dockAt,dockX,dockY,heroHeight,anchors=[];
-let scroll=scrollY,raf=0,last=0,aimX=0,aimY=0,yaw=-.78,pitch=-.12,lastCanvas=-999;
-let mouseX=0,mouseY=0,restX=0,restY=0,lastIntent=-10000,painted=-999,currentLink="",lastBase=0;
-function measure(){
-  w=document.documentElement.clientWidth;h=innerHeight;mobile=w<=720;heroHeight=hero.offsetHeight;
-  const maxScroll=document.documentElement.scrollHeight-h,r=plan.getBoundingClientRect();
-  dockX=mobile?w*.87:r.right-Math.min(w*.038,54);
-  dockY=r.top+scrollY+(mobile?-24:-16);
-  dockAt=Math.max(topOf(central)-h*.24,Math.min(maxScroll*.555,dockY-h*.19));
-  const big=mobile?Math.min(w*1.02,440):Math.min(w*.51,h*.87,860);
-  const small=mobile?Math.min(w*.29,136):Math.min(w*.18,h*.3,275);
-  positions=[{s:0,x:w*(mobile?.62:.755),y:mobile?Math.min(heroHeight*.255,235):h*.48,size:big},
-    {s:heroHeight*.37,x:w*(mobile?.79:.82),y:h*(mobile?.21:.41),size:big*.62}];
-  const locations=mobile?[[.86,.16],[.16,.19],[.85,.16],[.16,.19]]:[[.235,.78],[.8,.42],[.84,.26],[.21,.37]];
-  cues=[];exposures=[];
-  tracked.forEach((section,index)=>{
-    const top=topOf(section),[nx,ny]=locations[index],arrival=Math.max(positions.at(-1).s+1,top-h*.26);
-    exposures.push({section,start:top-h*.8,end:top-h*.24});
-    positions.push({s:arrival,x:w*nx,y:h*ny,size:small});
-    positions.push({s:Math.max(arrival+10,top+section.offsetHeight-h*.84),x:w*(nx+(nx>.5?-.045:.045)),y:h*(ny+.065),size:small*.92});
-    section.querySelectorAll(".reveal").forEach((node,part)=>{
-      const box=node.getBoundingClientRect(),t=box.top+scrollY;
-      const start=Math.max(top-h*.66,t-h*.89)+(mobile?0:part*h*.13);
-      const fx=nx<.5?.32:.70,fy=.29;
-      node.style.setProperty("--fx",fx*100+"%");node.style.setProperty("--fy",fy*100+"%");
-      cues.push({node,start,end:start+h*(mobile?.33:.35),x:box.left+box.width*fx,
-        y:t+Math.min(box.height*fy,h*.22),radius:Math.hypot(box.width,box.height),lit:-1});
-    });
-  });
-  cues.sort((a,b)=>a.start-b.start);
-  dockAt=Math.max(positions.at(-1).s+1,dockAt);
-  positions.push({s:dockAt,x:dockX,y:dockY-dockAt,size:small*.82});
-  anchors=links.map(a=>({link:a,top:topOf(one(a.hash))}));
-  aimX=w*.5;aimY=h*.43;painted=-999;wake();
-}
-function pathAt(s){
-  if(s>=dockAt)return {...positions.at(-1),x:dockX,y:dockY-s};
-  let i=0;
-  while(i<positions.length-2 && s>positions[i+1].s)i++;
-  const a=positions[i],b=positions[i+1],raw=clamp((s-a.s)/(b.s-a.s)),t=ease(raw),arc=Math.sin(Math.PI*raw)**2;
-  return {x:mix(a.x,b.x,t)+arc*(b.y-a.y)*.18,y:mix(a.y,b.y,t)-arc*Math.min(Math.abs(b.x-a.x)*.11,h*.085),size:mix(a.size,b.size,t)};
-}
-function wake(){if(!raf&&!document.hidden)raf=requestAnimationFrame(frame);}
-function frame(time){
-  raf=0;if(!positions.length||document.hidden)return;
-  const dt=Math.min(time-last||16,60);last=time;
-  const reduced=reduce.matches;
-  scroll=reduced?scrollY:mix(scroll,scrollY,1-Math.exp(-dt*.019));
-  if(Math.abs(scroll-scrollY)<.35)scroll=scrollY;
-  const s=scroll,progress=reduced?0:clamp(s/(heroHeight*.80)),moving=Math.abs(painted-s)>.25;
-  if(moving){
-    copy.style.transform="translate3d("+(-progress*w*.07)+"px,"+(-progress*h*.13)+"px,0) scale("+(1-progress*.055)+")";
-    copy.style.opacity=String(1-ease(clamp(progress*1.62)));
-    photo.style.transform="translateY("+progress*h*.19+"px) scale("+(1+progress*.12)+")";
-    shutter.style.setProperty("--close",ease(clamp((progress-.22)/.72))*119+"%");
-    heroAccent.style.transform="translateX("+progress*w*.055+"px)";
-    for(const exposure of exposures){
-      const amount=reduced?0:1-ease(clamp((s-exposure.start)/(exposure.end-exposure.start)));
-      exposure.section.style.setProperty("--scene-dark",amount.toFixed(3));
-    }
-    for(const cue of cues){
-      const v=reduced?1:ease(clamp((s-cue.start)/(cue.end-cue.start)));
-      const radius=v>=1?null:Math.round(mix(-36,cue.radius,v));
-      if(cue.lit!==radius){
-        cue.node.style.setProperty("--radius",(radius??cue.radius+60)+"px");
-        cue.node.classList.toggle("visible",radius===null);cue.lit=radius;
-      }
-    }
-    central.classList.toggle("online",reduced||s>dockAt-h*.025);
-    let active="";
-    for(const a of anchors)if(a.top<s+h*.48)active=a.link.hash;
-    if(active!==currentLink){links.forEach(a=>a.hash===active?a.setAttribute("aria-current","location"):a.removeAttribute("aria-current"));currentLink=active;}
-    painted=s;
+import {createCamera} from "./camera.js";
+
+const one = selector => document.querySelector(selector);
+const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+const mix = (from, to, t) => from + (to - from) * t;
+const ease = value => { const t = clamp(value); return t*t*(3-2*t); };
+const documentTop = el => el.getBoundingClientRect().top + scrollY;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const hero = one("#inicio"), copy = one(".hero-content"), accent = one(".hero h1 em");
+const film = one(".hero-photo"), shutter = one(".hero-shutter"), pier = one(".hero-pier");
+const housing = one("#optic"), camera = createCamera(one("#optic-canvas"));
+const central = one("#central"), plan = one("#plan-box"), dialog = one("#detail-dialog");
+const sections = Array.from(document.querySelectorAll(".stage"));
+const nav = Array.from(document.querySelectorAll("#nav a"), link => ({link, node:one(link.hash)}));
+const shots = Array.from(document.querySelectorAll(".stage .reveal"), node => ({
+  node, section:node.closest(".stage"),
+  subject:node.querySelector("h2, .project-img, button") || node,
+  details:Array.from(node.querySelectorAll("button, .project-caption, h2, p:not(.eyebrow)"))
+}));
+const timers = new WeakMap();
+let width, height, headerHeight, heroHeight, mobile, route = [], dockAt, dockX, dockY;
+let attention = null, attentionSince = 0, lastLock = -Infinity;
+let position = scrollY, lastY = scrollY, speed = 0, lastPaint = -Infinity;
+let raf = 0, previousTime = 0, lastDraw = -Infinity, bufferSize = 0, currentLink = "";
+let atStart = true, epoch = 0;
+const pointer = {x:0, y:0, time:-Infinity, subject:null};
+const pan = {angle:-.73, velocity:0}, tilt = {angle:-.11, velocity:0};
+const bank = {angle:0, velocity:0};
+let focus = 0;
+
+// The motor has bounded acceleration and speed. Tilt settles a little later
+// than pan, so the head carries its weight into a turn and comes to rest.
+function servo(axis, target, dt, frequency, maxSpeed, damping = .94) {
+  const steps = Math.max(1, Math.ceil(dt * 120));
+  const step = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const acceleration = frequency*frequency*(target-axis.angle) - 2*damping*frequency*axis.velocity;
+    axis.velocity = clamp(axis.velocity + clamp(acceleration, -42, 42)*step, -maxSpeed, maxSpeed);
+    axis.angle += axis.velocity * step;
   }
-  const pos=pathAt(reduced?0:s);
-  if(reduced)pos.y-=s;
-  if(pos.y+pos.size*.65<0){optic.style.visibility="hidden";light.style.opacity=0;if(scroll!==scrollY)wake();return;}
-  optic.style.visibility="visible";
-  const visitor=clamp(1-s/(heroHeight*.70)),fresh=clamp(1-(time-lastIntent)/2400);
-  restX=mix(restX,mouseX*fresh,1-Math.exp(-dt*.005));restY=mix(restY,mouseY*fresh,1-Math.exp(-dt*.005));
-  let cue=cues[0];
-  for(const next of cues)if(s>=next.start-h*.075)cue=next;
-  const docking=s>positions.at(-2).s;
-  const goalX=docking?(mobile?w*.46:dockX-w*.19):cue.x;
-  const goalY=docking?dockY-s+h*.17:clamp(cue.y-s,h*.16,h*.86);
-  aimX=mix(aimX,goalX,1-Math.exp(-dt*.012));aimY=mix(aimY,goalY,1-Math.exp(-dt*.012));
-  const idle=reduced?0:1,breathe=Math.sin(time*.00134)*idle;
-  const targetYaw=mix(clamp((aimX-pos.x)/(w*.32),-1.1,1.1),-.78+restX*.31,reduced?1:visitor)+Math.sin(time*.00083)*.050*idle;
-  const targetPitch=mix(clamp((pos.y-aimY)/(h*.9),-.43,.35),-.12-restY*.13,reduced?1:visitor)+breathe*.029;
-  yaw=mix(yaw,targetYaw,1-Math.exp(-dt*.009));pitch=mix(pitch,targetPitch,1-Math.exp(-dt*.009));
-  // The perspective object travels as one continuous canvas. Keep its backing buffer stable during each shot.
-  const base=mobile?390:600;
-  if(base!==lastBase){optic.style.width=base+"px";optic.style.height=base+"px";lastBase=base;}
-  const left=pos.x-pos.size/2,top=pos.y-pos.size/2+breathe*1.65;
-  optic.style.transformOrigin="0 0";optic.style.transform="translate3d("+left+"px,"+top+"px,0) scale("+pos.size/base+")";
-  rings.style.opacity=String(visitor*.66);
-  if(time-lastCanvas>(moving?15:31)||reduced){camera.draw(yaw,pitch,time);lastCanvas=time;}
-  const lens=cameraLensPosition(yaw,pitch),x=left+lens.x*pos.size,y=top+lens.y*pos.size;
-  const dx=aimX-x,dy=aimY-y,distance=Math.max(1,Math.hypot(dx,dy)),spread=Math.min(w*.105,distance*.21);
-  const ex=aimX+dx*.17,ey=aimY+dy*.17,px=-dy/distance*spread,py=dx/distance*spread;
-  beam.setAttribute("d","M"+x+","+y+" L"+(ex+px)+","+(ey+py)+" Q"+(ex+dx*.12)+","+(ey+dy*.12)+" "+(ex-px)+","+(ey-py)+"Z");
-  for(const [k,v] of Object.entries({x1:x,y1:y,x2:ex,y2:ey}))gradient.setAttribute(k,v);
-  light.style.opacity=reduced?"0":String((1-visitor)*clamp((dockAt+h*.08-s)/(h*.22)));
-  if(!reduced||scroll!==scrollY)wake();
 }
+
+function setWaiting(el) {
+  clearTimeout(timers.get(el));
+  el.dataset.phase = "waiting";
+}
+
+function develop(el, immediate) {
+  if (el.dataset.phase === "ready" || (!immediate && el.dataset.phase === "developing")) return;
+  clearTimeout(timers.get(el));
+  el.dataset.phase = immediate ? "ready" : "developing";
+  if (!immediate) timers.set(el, setTimeout(() => { el.dataset.phase = "ready"; }, 1250));
+}
+
+function expose(shot, immediate = false) {
+  develop(shot.node, immediate);
+  develop(shot.section, immediate);
+}
+
+function resetExposures() {
+  sections.forEach(setWaiting);
+  shots.forEach(shot => setWaiting(shot.node));
+  attention = null;
+  lastLock = -Infinity;
+}
+
+function buildRoute() {
+  const large = mobile ? Math.min(width*1.02, 440) : Math.min(width*.51, height*.87, 860);
+  const small = mobile ? Math.min(width*.315, 148) : Math.min(width*.20, height*.32, 294);
+  const at = (s, x, y, size) => ({s, x:x*width, y:y*height, size});
+  route = [
+    at(0, mobile?.62:.755, mobile?Math.min(heroHeight*.255,235)/height:.48, large),
+    at(heroHeight*.15, mobile?.66:.775, mobile?.235:.47, large*.96),
+    at(heroHeight*.40, mobile?.82:.83, mobile?.20:.395, large*.62)
+  ];
+  const stations = mobile ? [[.925,.142],[.095,.17],[.92,.148],[.105,.17]]
+    : [[.215,.765],[.825,.38],[.855,.235],[.195,.425]];
+  sections.forEach((section, index) => {
+    const top = documentTop(section), [x,y] = stations[index];
+    const arrival = Math.max(route.at(-1).s+1, top-height*.34);
+    route.push(at(arrival, x, y, small));
+    const drift = mobile ? .017 : .038;
+    route.push(at(Math.max(arrival+10,top+section.offsetHeight-height*.83),
+      x+(x>.5?-drift:drift), y+(mobile?.028:.048), small*.93));
+  });
+  const rect = plan.getBoundingClientRect();
+  dockX = mobile ? width*.87 : rect.right-Math.min(width*.038,54);
+  dockY = rect.top+scrollY+(mobile?-24:-16);
+  const total = Math.max(1, document.documentElement.scrollHeight-height);
+  dockAt = Math.max(route.at(-1).s+1, documentTop(central)-height*.24,
+    Math.min(total*.56, dockY-height*.19));
+  route.push({s:dockAt,x:dockX,y:dockY-dockAt,size:small*.82});
+  // Shape-preserving cubic tangents keep velocity continuous through the waypoints.
+  route.forEach((key, i) => {
+    key.tangent = {};
+    for (const prop of ["x","y","size"]) {
+      const a=route[i-1], b=route[i+1];
+      const before = a ? (key[prop]-a[prop])/(key.s-a.s) : 0;
+      const after = b ? (b[prop]-key[prop])/(b.s-key.s) : 0;
+      key.tangent[prop] = before*after>0 ? 2*before*after/(before+after) : 0;
+    }
+  });
+}
+
+function poseAt(s) {
+  if (s >= dockAt) return {x:dockX, y:dockY-s, size:route.at(-1).size};
+  let i = 0;
+  while (i < route.length-2 && s > route[i+1].s) i++;
+  const a=route[i], b=route[i+1], span=b.s-a.s, t=clamp((s-a.s)/span);
+  const t2=t*t, t3=t2*t;
+  const interpolate = prop => (2*t3-3*t2+1)*a[prop] + (t3-2*t2+t)*span*a.tangent[prop]
+    + (-2*t3+3*t2)*b[prop] + (t3-t2)*span*b.tangent[prop];
+  const arc = Math.sin(Math.PI*t)**2 * Math.min(Math.abs(b.x-a.x)*.065,height*.058);
+  const y = interpolate("y") - arc;
+  return {x:interpolate("x"), y:mix(y,dockY-s,ease(1-(dockAt-s)/(height*.16))), size:interpolate("size")};
+}
+
+function mark(el, fraction = .42) {
+  const r = el.getBoundingClientRect();
+  return {x:r.left+r.width*fraction, y:r.top+scrollY+Math.min(r.height*.48,104)};
+}
+
+function measure() {
+  width = document.documentElement.clientWidth;
+  height = innerHeight;
+  mobile = width <= 720;
+  headerHeight = one(".header").offsetHeight;
+  heroHeight = hero.offsetHeight;
+  buildRoute();
+  for (const shot of shots) {
+    const r = shot.node.getBoundingClientRect();
+    shot.top = r.top+scrollY;
+    shot.bottom = r.bottom+scrollY;
+    shot.mark = mark(shot.subject,shot.node.matches(".project-card")?.53:.38);
+    shot.points = shot.details.map(el=>mark(el));
+    Array.from(shot.node.children).forEach((child, i) =>
+      child.style.setProperty("--develop-delay", Math.min(i*32,150)+"ms"));
+  }
+  nav.forEach(item => { item.top=documentTop(item.node); });
+  lastPaint = -Infinity;
+  wake();
+}
+
+function chooseShot(y, time) {
+  const visible = shots.filter(shot => shot.top-y < height*.90 && shot.bottom-y > headerHeight+12);
+  if (attention && visible.includes(attention) &&
+      (attention.node.dataset.phase === "waiting" || time-lastLock < 240)) return attention;
+  const pending = visible.find(shot => shot.node.dataset.phase === "waiting");
+  if (pending) return pending;
+  if (attention && visible.includes(attention) && attention.mark.y-y > headerHeight) return attention;
+  return visible.reduce((best,shot) => !best || Math.abs(shot.mark.y-y-height*.5) <
+    Math.abs(best.mark.y-y-height*.5) ? shot : best, null);
+}
+
+// An idle observer looks, holds, then chooses a slightly different direction.
+// During a hold there is a very small bearing correction, not a floating chassis.
+const patrol = [[-.74,-.11],[-.16,-.032],[-.53,.078],[-.88,-.055],[-.41,-.15]];
+function patrolAt(seconds) {
+  const beat=seconds/3.05, index=Math.floor(beat)%patrol.length;
+  const blend=ease((beat-Math.floor(beat)-.49)/.47);
+  const a=patrol[index],b=patrol[(index+1)%patrol.length];
+  return {yaw:mix(a[0],b[0],blend),pitch:mix(a[1],b[1],blend)};
+}
+
+function aimAt(x,y,pose) {
+  const dx=x-pose.x, dy=pose.y-y;
+  const depth=Math.max(Math.min(width,height)*.24,Math.abs(dx)*.45,Math.abs(dy)*1.17);
+  return {yaw:Math.atan2(dx,depth),pitch:Math.atan2(dy,Math.hypot(depth,dx))};
+}
+
+function paintPage(y, still) {
+  const exit=still?0:clamp(y/(heroHeight*.8));
+  copy.style.transform="translate3d("+(-exit*width*.07)+"px,"+(-exit*height*.13)+"px,0) scale("+(1-exit*.055)+")";
+  copy.style.opacity=String(1-ease(clamp(exit*1.62)));
+  film.style.transform="translateY("+exit*height*.19+"px) scale("+(1+exit*.12)+")";
+  shutter.style.setProperty("--close",ease((exit-.22)/.72)*119+"%");
+  accent.style.transform="translateX("+exit*width*.055+"px)";
+  central.classList.toggle("online",still||y>dockAt-height*.025);
+  let active="";
+  for (const item of nav) if (item.top < y+height*.48) active=item.link.hash;
+  if (active!==currentLink) {
+    nav.forEach(({link})=>link.hash===active?link.setAttribute("aria-current","location"):link.removeAttribute("aria-current"));
+    currentLink=active;
+  }
+  lastPaint=y;
+}
+
+function placeMount(pose, pageY, still) {
+  const release = still ? 0 : ease((pageY/heroHeight-.16)/.28);
+  const onScreen = pageY < heroHeight && release < 1;
+  pier.classList.toggle("mounted",onScreen);
+  if (!onScreen) return;
+  const edge = pose.x + pose.size*.066 + release*width*.14;
+  // The back face of the fixed flange projects to (0.691, 0.636) in the square render.
+  pier.style.transform="translate3d("+edge+"px,0,0)";
+  pier.style.opacity=String(1-release);
+  pier.style.setProperty("--contact-x",(pose.x+pose.size*.191-edge)+"px");
+  pier.style.setProperty("--contact-y",(pose.y+pageY+pose.size*.136)+"px");
+  pier.style.setProperty("--plate-width",pose.size*.20+"px");
+  pier.style.setProperty("--plate-height",pose.size*.216+"px");
+}
+
+function drawPose(pose, roll, yaw, pitch, time, opticalFocus) {
+  // Smaller backing buffers on the distant shots save fill rate. The fixed tier
+  // prevents reallocation on every scroll tick while the model changes size.
+  const large=mobile?390:620, small=mobile?144:248;
+  const base=pose.size>(bufferSize===large?small*1.25:small*1.53)?large:small;
+  if (base!==bufferSize) {
+    housing.style.width=housing.style.height=base+"px";
+    housing.style.transformOrigin="0 0";
+    bufferSize=base;
+  }
+  housing.style.transform="translate3d("+pose.x+"px,"+pose.y+"px,0) rotate("+roll+"rad) scale("+
+    pose.size/base+") translate(-50%,-50%)";
+  camera.draw(yaw,pitch,time,opticalFocus);
+}
+
+function wake() {
+  if (!raf && !document.hidden && !dialog.open) raf=requestAnimationFrame(frame);
+}
+
+function frame(time) {
+  raf=0;
+  if (!route.length || document.hidden || dialog.open) return;
+  if (!epoch) epoch=time;
+  const still=reducedMotion.matches, actual=Math.max(0,scrollY);
+  const elapsed=Math.max(.001,(time-(previousTime||time-16.7))*.001),dt=Math.min(elapsed,.055);
+  previousTime=time;
+  const delta=actual-lastY, jumped=Math.abs(delta)>height*1.55;
+  speed=mix(speed,clamp(delta/elapsed,-height*4,height*4),1-Math.exp(-dt*10));
+  position=(still||jumped)?actual:mix(position,actual,1-Math.exp(-dt*18));
+  if (Math.abs(position-actual)<.22) position=actual;
+  lastY=actual;
+  if (actual>heroHeight*.85) atStart=false;
+  if (!still && !atStart && actual<8) { resetExposures(); atStart=true; }
+  const moved=Math.abs(position-lastPaint)>.2;
+  if (moved) paintPage(position,still);
+  for (const shot of shots) {
+    if (shot.node.dataset.phase==="waiting" && (still || shot.bottom-actual<=headerHeight))
+      expose(shot,true);
+  }
+  const pose=poseAt(still?0:position);
+  if (still) pose.y-=actual;
+  if (moved) placeMount(pose,position,still);
+  if (pose.y+pose.size*.65<0) {
+    housing.style.visibility="hidden";
+    if (position!==actual) wake();
+    return;
+  }
+  housing.style.visibility="visible";
+  if (still) { drawPose(pose,0,-.73,-.11,time,.35); return; }
+
+  const seconds=(time-epoch)*.001;
+  const next=chooseShot(actual,time);
+  if (next!==attention) { attention=next;attentionSince=time; }
+  const visitor=attention ? 0 : 1-ease((position/heroHeight-.13)/.38);
+  let target={x:mobile?width*.45:dockX-width*.19,y:dockY-actual+height*.2};
+  if (attention && position<dockAt-height*.09) {
+    let pageMark=attention.mark;
+    if (attention.node.dataset.phase!=="waiting" && attention.points.length) {
+      const reading=attention.points.filter(p=>p.y-actual>headerHeight+18 && p.y-actual<height*.85);
+      if (reading.length && time-attentionSince>1650)
+        pageMark=reading[Math.floor((time-attentionSince-1650)/2550)%reading.length];
+      if (pointer.subject?.section===attention.section && time-pointer.time<1900) pageMark=pointer.subject;
+    }
+    target={x:pageMark.x,y:clamp(pageMark.y-actual,headerHeight+16,height*.91)};
+  } else if (!attention && position<dockAt-height*.34) {
+    const ahead=shots.find(shot=>shot.bottom>actual+headerHeight);
+    if (ahead) target={x:ahead.mark.x,y:clamp(ahead.mark.y-actual,headerHeight+20,height*.91)};
+  }
+  const directed=aimAt(target.x,target.y,pose), idle=patrolAt(seconds);
+  const pointerWeight=1-ease((time-pointer.time-950)/2200);
+  const userAim=aimAt(pointer.x,pointer.y,pose);
+  const heroPan=mix(idle.yaw,clamp(userAim.yaw,-1.06,.72),pointerWeight*.91);
+  const heroTilt=mix(idle.pitch,clamp(userAim.pitch,-.34,.34),pointerWeight*.85);
+  const desiredYaw=mix(directed.yaw,heroPan,visitor)+Math.sin(seconds*1.22)*.010;
+  const desiredPitch=mix(directed.pitch,heroTilt,visitor)+Math.sin(seconds*.94+.7)*.008;
+  servo(pan,desiredYaw,dt,13,3.6,.89);
+  servo(tilt,desiredPitch,dt,11,2.65,.94);
+  const lead=poseAt(clamp(position+speed*.11,0,dockAt));
+  const rolling=position>dockAt||visitor>.98?0:clamp((lead.x-pose.x)/width*.36,-.038,.038);
+  servo(bank,rolling,dt,9,.25);
+  const error=Math.hypot(pan.angle-directed.yaw,tilt.angle-directed.pitch);
+  const locked=error<.115 && Math.hypot(pan.velocity,tilt.velocity)<.96;
+  if (attention?.node.dataset.phase==="waiting" && visitor<.44 &&
+      ((locked && time-attentionSince>85) || (attention.top-actual<height*.36 && time-attentionSince>640))) {
+    expose(attention);
+    lastLock=time;
+  }
+  const sharp=visitor>.6?.6:1-ease((error-.035)/.43);
+  focus=mix(focus,sharp,1-Math.exp(-dt*(sharp>focus?6.4:10)));
+  const inMotion=Math.abs(speed)>35 || Math.abs(pan.velocity)+Math.abs(tilt.velocity)>.24;
+  if (time-lastDraw>=(inMotion?15:32)) {
+    drawPose(pose,bank.angle,pan.angle,tilt.angle,time,focus);
+    lastDraw=time;
+  }
+  wake();
+}
+
 window.addEventListener("pointermove",e=>{
-  if(e.pointerType!=="mouse")return;
-  mouseX=clamp(e.clientX/w*2-1,-1,1);mouseY=clamp(e.clientY/h*2-1,-1,1);
-  lastIntent=performance.now();wake();
+  if (e.pointerType!=="mouse" || reducedMotion.matches) return;
+  pointer.x=e.clientX;pointer.y=e.clientY;pointer.time=performance.now();
+  const control=e.target.closest?.(".stage button,.stage a");
+  if (control!==pointer.control) {
+    pointer.control=control;
+    pointer.subject=control?{...mark(control,.5),section:control.closest(".stage")}:null;
+  }
+  wake();
 },{passive:true});
+document.addEventListener("focusin",e=>{
+  const shot=shots.find(item=>item.node.contains(e.target));
+  if (shot) { expose(shot,true);attention=shot;attentionSince=performance.now();wake(); }
+});
 window.addEventListener("scroll",wake,{passive:true});
 let resizeFrame=0;
-function resize(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(measure);}
-window.addEventListener("resize",resize);new ResizeObserver(resize).observe(document.body);
+function resize() { cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(measure); }
+window.addEventListener("resize",resize);
+new ResizeObserver(resize).observe(document.body);
 document.fonts.ready.then(measure);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){last=0;wake();}});
-function mode(){document.body.classList.toggle("motion",!reduce.matches);measure();}
-reduce.addEventListener("change",mode);mode();
+document.addEventListener("visibilitychange",()=>{ if (!document.hidden) {previousTime=0;wake();} });
+dialog.addEventListener("close",wake);
+window.addEventListener("pageshow",resize);
+function mode() {
+  document.body.classList.toggle("motion",!reducedMotion.matches);
+  resetExposures();measure();
+  // Restored scroll positions and anchor arrivals must be readable immediately.
+  for (const shot of shots) if (reducedMotion.matches || (scrollY>100 && shot.top<scrollY+height*.76))
+    expose(shot,true);
+}
+reducedMotion.addEventListener("change",mode);
+mode();

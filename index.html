@@ -7,7 +7,8 @@
   <meta name="description" content="Projetos de segurança eletrônica, câmeras, controle de acesso e manutenção em Niterói e São Gonçalo. Converse com a JJ sobre seu imóvel.">
   <title>JJ Segurança Eletrônica | Projetos em Niterói e São Gonçalo</title>
   <link rel="icon" href="assets/escudo.webp">
-  <link rel="preload" href="assets/fachada.webp" as="image" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/hero-fachada-mobile-poster.webp" media="(max-width: 720px) and (orientation: portrait)" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/hero-fachada-poster.webp" media="(min-width: 721px), (orientation: landscape)" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -24,11 +25,18 @@
       <button class="menu-toggle" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span></button>
     </div>
   </header>
-  <div id="optic" aria-hidden="true"><div class="optic-rings"></div><canvas id="optic-canvas"></canvas></div>
-  <svg class="light-field" aria-hidden="true" preserveAspectRatio="none"><defs><linearGradient id="beam-gradient" gradientUnits="userSpaceOnUse"><stop stop-color="#ffdfad" stop-opacity=".14"/><stop offset=".52" stop-color="#f9d19e" stop-opacity=".045"/><stop offset="1" stop-color="#f8ddbc" stop-opacity="0"/></linearGradient></defs><path id="beam" fill="url(#beam-gradient)"/></svg>
+  <div id="optic" aria-hidden="true"><canvas id="optic-canvas"></canvas></div>
   <main>
     <section id="inicio" class="hero">
-      <div class="hero-photo"></div><div class="hero-shade"></div><div class="hero-shutter" aria-hidden="true"><i></i><i></i></div>
+      <div class="hero-photo" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 720px) and (orientation: portrait)" srcset="assets/hero-fachada-mobile-poster.webp">
+          <img src="assets/hero-fachada-poster.webp" alt="" width="1152" height="602" fetchpriority="high" decoding="async">
+        </picture>
+        <video id="hero-film" autoplay muted loop playsinline preload="none" tabindex="-1" disablepictureinpicture disableremoteplayback></video>
+      </div>
+      <div class="hero-pier" aria-hidden="true"></div>
+      <div class="hero-shade"></div><div class="hero-shutter" aria-hidden="true"><i></i><i></i></div>
       <div class="hero-content wrap"><p class="eyebrow"><i></i> Segurança eletrônica · RJ</p>
         <h1>O que importa,<br><em>sob proteção.</em></h1>
         <p class="hero-summary">Câmeras, acesso e monitoramento em um projeto sob medida para seu imóvel em Niterói e São Gonçalo.</p>
@@ -54,9 +62,9 @@
     </section>
     <section id="projetos" class="section projects stage" data-track="projects">
       <div class="wrap"><div class="project-heading reveal"><p class="eyebrow"><i></i> Galeria de projetos</p><h2>Segurança <em>na prática.</em></h2><p>Dois detalhes de instalações apresentados pela JJ.</p></div>
-        <div class="gallery reveal">
-          <button class="project-card" data-project="interfone"><span class="project-img"><img src="assets/projeto-interfone.webp" loading="lazy" alt="Detalhe da instalação de interfone"></span><span class="project-caption"><span><small>Comunicação residencial</small>Instalação de interfone</span><b aria-label="Ampliar foto">＋</b></span></button>
-          <button class="project-card" data-project="portao"><span class="project-img"><img src="assets/projeto-portao.webp" loading="lazy" alt="Portão automático de garagem"></span><span class="project-caption"><span><small>Automação residencial</small>Portão de garagem</span><b aria-label="Ampliar foto">＋</b></span></button>
+        <div class="gallery">
+          <button class="project-card reveal" data-project="interfone"><span class="project-img"><img src="assets/projeto-interfone.webp" loading="lazy" alt="Detalhe da instalação de interfone"></span><span class="project-caption"><span><small>Comunicação residencial</small>Instalação de interfone</span><b aria-label="Ampliar foto">＋</b></span></button>
+          <button class="project-card reveal" data-project="portao"><span class="project-img"><img src="assets/projeto-portao.webp" loading="lazy" alt="Portão automático de garagem"></span><span class="project-caption"><span><small>Automação residencial</small>Portão de garagem</span><b aria-label="Ampliar foto">＋</b></span></button>
         </div>
       </div>
     </section>
@@ -108,6 +116,7 @@
     <symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 20V5h18v15M6 17V8h12v9M7 11h10M7 14h10"/></symbol>
     <symbol id="i-intercom" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="8" r="2"/><path d="M9 14h6m-6 3h6"/></symbol>
   </defs></svg>
+  <script type="module" src="hero-video.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

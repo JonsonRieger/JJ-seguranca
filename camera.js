@@ -2,26 +2,14 @@
 // The mount is rigid. The head pitches and yaws about its spherical joint.
 const TAU = Math.PI * 2;
 
-// Normalized screen position of the glass center, for the light leaving the lens.
-export function cameraLensPosition(yaw,pitch,aspect=1) {
-  function rotate([x,y,z],a,b) {
-    const s=Math.sin(b),c=Math.cos(b),zz=-s*y+c*z;
-    return [Math.cos(a)*x+Math.sin(a)*zz,c*y+s*z,-Math.sin(a)*x+Math.cos(a)*zz];
-  }
-  const local=rotate([0,.137,1.959],yaw*.12,pitch*.2);
-  const [x,y,z]=rotate([local[0],local[1]-.12,local[2]-.92],yaw*.88,pitch*.8-.045);
-  const focal=2.35/(7.4-z);
-  return {x:.5+x*focal*Math.min(1,1/aspect),y:.5-y*focal*Math.min(1,aspect)};
-}
+// The wall plate has a fixed orientation. The ball and the enclosure turn around
+// their common mechanical center, in front of the fixed mounting stem.
 const vertexShader = `
-  attribute vec3 aPosition, aNormal, aColor;
-  attribute vec3 aFinish;
+  attribute vec3 aPosition, aNormal, aColor, aFinish;
   attribute vec2 aUV;
-  uniform vec2 uAngles;
-  uniform vec2 uScale;
-  varying vec3 vNormal, vView, vLocal, vColor;
-  varying vec2 vUV;
-  varying vec2 vFinish;
+  uniform vec2 uAngles, uScale;
+  varying vec3 vNormal, vView, vLocal, vLocalView, vColor;
+  varying vec2 vUV, vFinish;
   mat3 yaw(float a) {
     float c=cos(a), s=sin(a);
     return mat3(c,0.,-s, 0.,1.,0., s,0.,c);
@@ -31,90 +19,136 @@ const vertexShader = `
     return mat3(1.,0.,0., 0.,c,-s, 0.,s,c);
   }
   void main() {
-    vec3 pivot=vec3(0.,-.12,-.92);
-    mat3 rig=yaw(uAngles.x*.88)*pitch(uAngles.y*.80-.045);
-    mat3 joint=yaw(uAngles.x*.12*aFinish.z)*pitch(uAngles.y*.20*aFinish.z);
-    vec3 p=rig*(joint*(aPosition-pivot)+pivot);
-    vNormal=rig*joint*aNormal;
-    vView=vec3(0.,.12,7.4)-p;
+    vec3 pivot=vec3(0.,-.59,-.34);
+    mat3 mount=yaw(-.65)*pitch(-.065);
+    mat3 rotation=mount;
+    if(aFinish.z>.5) rotation=yaw(uAngles.x)*pitch(uAngles.y-.045);
+    vec3 p=rotation*(aPosition-pivot)+mount*pivot-vec3(.22,0.,0.);
+    vec3 eye=vec3(0.,.075,7.35)-p;
+    vNormal=rotation*aNormal; vView=eye;
+    vLocalView=vec3(dot(eye,rotation[0]),dot(eye,rotation[1]),dot(eye,rotation[2]));
     vLocal=aPosition; vUV=aUV; vFinish=aFinish.xy; vColor=aColor;
-    float distance=7.4-p.z;
+    float distance=7.35-p.z;
     gl_Position=vec4(p.x*uScale.x,p.y*uScale.y,(distance-4.)*.8,distance);
   }`;
 
 const fragmentShader = `
   precision highp float;
-  varying vec3 vNormal,vView,vLocal,vColor;
+  varying vec3 vNormal,vView,vLocal,vLocalView,vColor;
   varying vec2 vFinish,vUV;
-  uniform sampler2D uDecal;
-  uniform float uTick;
-  float gaussian(vec3 d,vec3 axis,float k){return exp((dot(d,normalize(axis))-1.)*k);}
-  float band(float v,float lo,float hi,float feather) {
-    return smoothstep(lo-feather,lo+feather,v)*(1.-smoothstep(hi-feather,hi+feather,v));
+  uniform sampler2D uDecal,uPowder,uFacade;
+  uniform float uFocus;
+  float glowLobe(vec3 r,vec3 axis,float falloff) {
+    return exp((dot(r,normalize(axis))-1.)*falloff);
   }
-  void main(){
-    vec3 n=normalize(vNormal), v=normalize(vView), r=reflect(-v,n);
-    float material=vFinish.x,m=vFinish.y;
+  float band(float t,float low,float high,float feather) {
+    return smoothstep(low-feather,low+feather,t)*(1.-smoothstep(high-feather,high+feather,t));
+  }
+  vec3 environment(vec3 r,float rough) {
+    // Broad sky above the building, warm glazing on the right, stone bounce below.
+    float sky=band(r.y,.42,.92,.13+rough*.20)*band(r.x,-.95,.28,.16+rough*.14);
+    float glazing=band(r.x,.47,.92,.07+rough*.15)*band(r.y,-.26,.67,.10+rough*.13);
+    float edge=glowLobe(r,vec3(-.90,.36,-.44),12.);
+    return vec3(.54,.58,.61)*sky+vec3(.64,.49,.31)*glazing+vec3(.33,.30,.25)*edge;
+  }
+  vec3 facadeReflection(vec3 direction,float blur) {
+    vec3 d=normalize(direction);
+    vec2 uv=vec2(.5+atan(d.x,d.z)*.15915494,.5+asin(clamp(d.y,-1.,1.))*.31830989);
+    return texture2D(uFacade,uv,blur).rgb;
+  }
+  vec3 glass(vec3 n,vec3 v,vec3 r) {
+    vec2 uv=vUV*2.-1.;
+    vec3 localEye=normalize(vLocalView);
+    vec2 slope=localEye.xy/max(.39,localEye.z);
+    // The stop and the second group sit under the convex front element.
+    // Focusing translates the inner group slightly along its actual optical axis.
+    vec2 group=(uv-slope*(.102-.013*uFocus))*(1.0+.031*uFocus);
+    float radius=length(group);
+    float angle=atan(group.y,group.x);
+    float sector=6.2831853/8.;
+    float phase=mod(angle+.18+.28*(radius-.34),sector)-sector*.5;
+    float stop=radius*cos(phase);
+    float opening=smoothstep(.315,.365,stop);
+    float blades=band(stop,.345,.574,.046);
+    float bladeSide=smoothstep(-.35,.36,phase);
+    float overlap=exp(-abs(phase-(radius-.36)*.9)*46.);
+    vec3 glassColor=mix(vec3(.007,.010,.013),vec3(.017,.028,.033),smoothstep(.08,.34,radius));
+    glassColor+=opening*vec3(.007,.009,.011);
+    glassColor+=blades*(vec3(.012,.015,.016)*bladeSide-vec3(.006)*overlap);
+    float innerRim=exp(-abs(radius-.605)*72.);
+    float outerRim=exp(-abs(radius-.82)*44.);
+    glassColor+=innerRim*vec3(.024,.040,.042)+outerRim*vec3(.017,.031,.032);
+    vec2 rear=group-slope*.075;
+    float phosphate=exp(-dot((rear-vec2(-.17,.34))*vec2(2.2,3.5),(rear-vec2(-.17,.34))*vec2(2.2,3.5)));
+    glassColor+=vec3(.019,.040,.052)*phosphate;
+    // Each glass surface reflects the actual hero facade with a different curvature.
+    // Leaf silhouettes and the roofline drift relative to the pupil under parallax.
+    vec3 frontScene=facadeReflection(r,0.);
+    vec3 innerReflection=reflect(-v,normalize(n+vec3(.082,-.122,.090)));
+    vec3 innerScene=facadeReflection(innerReflection,1.4);
+    float opticalEdge=smoothstep(.37,.94,length(uv));
+    float edge=pow(1.-max(dot(n,v),0.),3.);
+    float frontAmount=.29+.74*smoothstep(.22,.96,length(uv))+.58*edge;
+    vec3 reflected=frontScene*vec3(.23,.26,.25)*frontAmount+
+      innerScene*vec3(.012,.028,.032);
+    vec3 petrol=vec3(.010,.033,.036)*opticalEdge*(.65+.35*frontScene.g);
+    return (glassColor+reflected+petrol)*(1.-.42*smoothstep(.94,1.,length(uv)));
+  }
+  void main() {
+    vec3 n=normalize(vNormal),v=normalize(vView),r=reflect(-v,n);
+    float material=vFinish.x, rough=vFinish.y;
     float nv=max(dot(n,v),0.);
-    vec3 key=normalize(vec3(-.7,.93,1.2));
-    float ndl=max(dot(n,key),0.);
-    float fill=max(dot(n,normalize(vec3(1.,.35,.05))),0.);
-    float under=max(dot(n,normalize(vec3(-.18,-.62,.54))),0.);
-    float occlusion=.91+.09*clamp(vLocal.y+.6,0.,1.);
-    vec3 base=vColor;
-    vec3 light=vec3(.22,.225,.24)+vec3(.74,.73,.70)*ndl+
-      vec3(.18,.195,.235)*fill+vec3(.09,.083,.083)*under;
-    float rough=m;
+    float softKey=max(dot(n,normalize(vec3(-.67,1.00,.79))),0.);
+    float facade=max(dot(n,normalize(vec3(1.,.16,.51))),0.);
+    float heel=max(dot(n,normalize(vec3(-.64,.26,-.75))),0.);
+    float sky=.5+.5*n.y;
+    vec3 irradiance=vec3(.23,.23,.23)+vec3(.15,.17,.20)*sky+
+       vec3(.65,.645,.61)*softKey+vec3(.255,.190,.117)*facade+
+       vec3(.11,.095,.075)*heel;
+    vec2 grainUV=vec2(vLocal.z+.37*vLocal.y,vLocal.y+.61*vLocal.x);
+    vec2 grain=texture2D(uPowder,grainUV*1.45).rg;
+    vec3 base=vColor*(1.+(grain.r-.5)*.055);
+    float progress=clamp((vLocal.z+.75)/1.68,0.,1.);
+    float hem=sin(.18-.43*progress);
+    float hemHeight=.018+sign(hem)*pow(abs(hem),.66)*.576;
+    float hoodShade=band(hemHeight-vLocal.y,-.006,.13,.026)*
+      smoothstep(.45,.62,abs(vLocal.x))*band(vLocal.z,-.75,.90,.045);
+    float browShade=smoothstep(.86,.94,vLocal.z)*smoothstep(.08,.52,vLocal.y);
+    float socketShade=exp(-abs(vLocal.y+.702)*11.-abs(vLocal.z+.34)*5.);
+    float ambientOcclusion=(.84+.16*smoothstep(-.47,.4,vLocal.y))*
+      (1.-.23*hoodShade)*(1.-.25*browShade)*(1.-.29*socketShade);
     float rim=pow(1.-nv,3.);
-    float strip=band(r.y,.48,.94,.065+rough*.18)*band(r.x,-.96,.25,.09+rough*.18);
-    float sideStrip=band(r.x,.70,.91,.055+rough*.12)*band(r.y,-.42,.77,.13);
-    float back=gaussian(r,vec3(-.86,.18,-.45),16.);
-    float red=gaussian(r,vec3(.85,-.30,-.75),12.);
-    vec3 reflection=vec3(.98,.98,.96)*strip*.57+
-      vec3(.61,.72,.83)*sideStrip*.52+vec3(.55,.55,.58)*back*.65+
-      vec3(.80,.075,.063)*red*.60;
-    vec3 outColor=base*light*occlusion+reflection*(.25+(.52-.4*rough)+.23*rim)+rim*.022;
-    if(material>1.5 && material<2.5){
-      // Optical glass: bowed normals bend the three studio lights across the lens.
-      vec2 uv=vUV*2.-1.;
-      float d=length(uv);
-      float pupil=1.-smoothstep(.34,.50,d);
-      float rings=.5+.5*cos(d*100.);
-      vec3 coating=mix(vec3(.025,.053,.058),vec3(.065,.088,.126),smoothstep(.23,.99,d));
-      coating+=vec3(.036,.047,.050)*rings*smoothstep(.42,.58,d);
-      coating*=1.-.83*pupil;
-      float irisEdge=exp(-abs(d-.49)*95.);
-      coating+=vec3(.095,.121,.130)*irisEdge;
-      float cyan=gaussian(r,vec3(-.35,.43,1.),43.);
-      float purple=gaussian(r,vec3(.44,-.5,1.),22.);
-      float glint=gaussian(r,vec3(-.32,.37,.96),260.);
-      vec2 reflectionCenter=vec2(-.24+.12*n.x,.31+.09*n.y);
-      vec2 streak=(uv-reflectionCenter)*vec2(2.7,6.8);
-      vec2 smallStreak=(uv-reflectionCenter-vec2(.19,.095))*vec2(13.,19.);
-      float windowLight=exp(-dot(streak,streak)*2.);
-      float secondLight=exp(-dot(smallStreak,smallStreak));
-      float innerArc=exp(-abs(d-.68)*40.)*smoothstep(.08,.86,uv.y-.55*uv.x);
-      outColor=coating+vec3(.15,.31,.32)*cyan+vec3(.08,.026,.17)*purple+
-        vec3(.53,.67,.70)*glint+reflection*.46+vec3(.13,.17,.18)*rim+
-        vec3(.18,.30,.34)*windowLight+vec3(.42,.51,.48)*secondLight+vec3(.11,.18,.21)*innerArc;
-    } else if(material>2.5 && material<3.5) {
-      outColor=vec3(.86,.047,.042)*(.91+.09*sin(uTick*.9))+base*ndl*.08;
+    float specMix=mix(.31,.085,rough);
+    vec3 radiance=base*irradiance*ambientOcclusion+
+      (environment(r,rough)*(specMix+.18*rim)+facadeReflection(r,5.)*.043*(1.-rough*.48))*
+      (.95+.10*grain.g)*ambientOcclusion;
+    if(material>1.5 && material<2.5)radiance=glass(n,v,r);
+    else if(material>2.5 && material<3.5) {
+      radiance=vec3(.53,.069,.046)*(.79+.21*softKey);
     } else if(material>3.5 && material<4.5) {
-      vec4 stamp=texture2D(uDecal,vUV);
-      if(stamp.a<.08) discard;
-      outColor=mix(outColor,vec3(.105,.119,.122)*(.75+ndl*.4),stamp.a);
+      vec4 ink=texture2D(uDecal,vUV);
+      if(ink.a<.09)discard;
+      radiance=mix(radiance,ink.rgb*(.65+.29*softKey+.11*facade),ink.a);
+    } else if(material>4.5) {
+      // Smoked infrared windows, dormant in daylight. The contacts are behind glass.
+      vec2 q=vUV*2.-1.;float d=length(q);
+      vec2 die=abs(q+normalize(vLocalView).xy*.115);
+      float chip=(1.-smoothstep(.27,.34,max(die.x,die.y)))*smoothstep(.08,.30,d);
+      float glazing=glowLobe(r,vec3(-.45,.65,.8),22.);
+      radiance=vec3(.060,.059,.061)+vec3(.12,.074,.064)*chip+
+        vec3(.055,.060,.069)*glazing+vec3(.033)*exp(-abs(d-.81)*42.);
     }
-    gl_FragColor=vec4(clamp(outColor,0.,1.),1.);
+    gl_FragColor=vec4(clamp(radiance,0.,1.),1.);
   }`;
-
 const metal = (rgb, roughness=.46, kind=1) => [rgb.map(value => value / 255),kind,roughness];
 const finishes = {
-  alloy: metal([162,163,160],.55), lip: metal([190,190,181],.31),
-  side: metal([140,144,143],.50), titanium: metal([105,110,110],.41),
-  graphite: metal([49,52,54],.62), rubber: metal([20,23,25],.96),
-  black: metal([13,16,18],.81), baffle: metal([26,32,33],.54),
-  satin: metal([83,88,87],.30), lens: metal([14,30,35],.08,2),
-  indicator: metal([217,20,21],.23,3), ink: metal([165,166,163],.62,4),
+  alloy: metal([143,147,143],.73), lip: metal([193,195,181],.37),
+  side: metal([173,178,170],.78), titanium: metal([107,112,110],.56),
+  graphite: metal([49,53,53],.70), rubber: metal([17,20,21],.98),
+  black: metal([25,29,30],.83), baffle: metal([36,39,39],.65),
+  satin: metal([92,97,94],.39), lens: metal([14,30,35],.08,2),
+  indicator: metal([137,20,14],.55,3), ink: metal([165,166,163],.62,4),
+  smoked: metal([24,23,24],.13,5), ceramic: metal([62,65,63],.72),
 };
 
 function makeGeometry() {
@@ -161,36 +195,51 @@ function makeGeometry() {
     }
   };
   const turned=(rz,finish,opts)=>profile(rz.map(([r,z])=>[r,r,z]),finish,opts);
-  const optics=(cx,cy,z,radius,depth,finish)=>{
+  const optics=(cx,cy,z,radius,depth,finish,segments=76,bands=9)=>{
     // A radial glass element uses Cartesian UV for a continuous optical coating.
     const point=(u,v)=>{
       const a=u*TAU, rr=.0001+v*.9999;
       return [cx+radius*rr*Math.cos(a),cy+radius*rr*Math.sin(a),z+depth*(1-rr*rr)];
     };
     const start=vertices.length;
-    surface(point,72,10,finish,true);
+    surface(point,segments,bands,finish,true);
     for(let i=start;i<vertices.length;i+=14){
       vertices[i+12]=(vertices[i]-cx)/(2*radius)+.5;
       vertices[i+13]=(vertices[i+1]-cy)/(2*radius)+.5;
     }
   };
+  // The lobed socket and its recessed washer are actual intersecting surfaces.
+  function fastener(cx,cy,z,r,axis='z') {
+    const o={offset:[cx,cy,z],axis,segments:24};
+    turned([[r*1.25,-.006],[r*1.25,0],[r,.002]],finishes.rubber,o);
+    turned([[r,0],[r,.004],[r*.88,.008],[r*.34,.008],[r*.31,.0055]],finishes.satin,o);
+    surface((u,v)=>{
+      const a=u*TAU,s=r*(.33+.073*Math.cos(6*a))*v;
+      const x=s*Math.cos(a),y=s*Math.sin(a);
+      return axis==='x' ? [cx+.0085,cy+y,z-x] : [cx+x,cy+y,z+.0085];
+    },36,1,finishes.rubber,true);
+  }
   // Rounded, die-cast enclosure with a separate rear hatch and front gasket.
-  profile([[.02,.02,-.89],[.47,.42,-.89],[.56,.48,-.86],[.61,.51,-.76],[.626,.52,-.60],[.637,.526,.71],[.626,.517,.81]],finishes.alloy,{exp:.59});
+  profile([[.02,.02,-.89],[.44,.38,-.89],[.52,.44,-.852],[.580,.48,-.78],[.618,.511,-.64],[.628,.517,.58],[.639,.525,.70],[.626,.517,.81]],finishes.alloy,{exp:.59});
   profile([[.565,.481,-.883],[.574,.49,-.868]],finishes.rubber,{exp:.60});
   profile([[.623,.515,.77],[.640,.526,.798],[.640,.526,.826],[.624,.51,.846]],finishes.titanium,{exp:.59});
   profile([[.623,.511,.83],[.625,.51,.87],[.611,.494,.90],[.575,.466,.918],[.0001,.0001,.918]],finishes.black,{exp:.59});
   profile([[.623,.514,.842],[.626,.516,.851],[.625,.515,.863]],finishes.rubber,{exp:.59});
   // Distinct extruded visor with a warm rolled metal edge and shadowed underside.
   const hood=(u,v,inner=false)=>{
-    const a=-.22+u*(Math.PI+.44);
-    const w=.680-(inner?.022:0),h=.570-(inner?.030:0);
+    const hem=.18-.43*v;
+    const a=hem+u*(Math.PI-2*hem);
+    const shoulder=Math.min(1,Math.max(0,(v-.035)/.15));
+    const aft=1-shoulder*shoulder*(3-2*shoulder);
+    const w=.680-(inner?.018:0)-.041*aft,h=.576-(inner?.024:0)-.027*aft;
     const top=Math.max(0,Math.sin(a));
-    const front=.907+.241*top;
-    const rear=-.79+.17*(1-top);
-    return [powSign(Math.cos(a),.73)*w,.018+powSign(Math.sin(a),.72)*h,rear+(front-rear)*v];
+    const front=.862+.215*top+.043*top*top;
+    const rear=-.805+.13*(1-top);
+    const fold=.012*Math.exp(-Math.pow((top-.68)/.063,2))*Math.sin(Math.PI*v);
+    return [powSign(Math.cos(a),.66)*(w-fold),.018+powSign(Math.sin(a),.66)*(h-fold),rear+(front-rear)*v];
   };
-  surface((u,v)=>hood(u,v),66,2,finishes.side);
-  surface((u,v)=>hood(u,v,true),66,2,finishes.graphite,true);
+  surface((u,v)=>hood(u,v),66,9,finishes.side);
+  surface((u,v)=>hood(u,v,true),66,9,finishes.graphite,true);
   for(const z of [0,1]){
     surface((u,v)=>hood(u,z).map((x,i)=>x+(hood(u,z,true)[i]-x)*v),66,1,finishes.lip,z===0);
   }
@@ -199,40 +248,90 @@ function makeGeometry() {
   }
   // A nested machined barrel, retaining ring, baffle and recessed coated lens.
   const lensOffset={offset:[0,.017,0],segments:88};
-  turned([[.001,.910],[.408,.910],[.442,.923],[.454,.949],[.451,.968],[.434,.982],[.423,.984]],finishes.graphite,lensOffset);
-  turned([[.424,.976],[.426,.987],[.419,.993],[.404,.993],[.401,.982]],finishes.satin,lensOffset);
-  turned([[.405,.988],[.387,.99],[.370,.976],[.352,.969],[.333,.963],[.309,.963]],finishes.black,lensOffset);
-  for(let i=0;i<3;i++){
-    const r=.324+i*.023;
-    turned([[r+.006,.964+i*.004],[r,.970+i*.004],[r-.003,.966+i*.004]],finishes.baffle,lensOffset);
-  }
-  optics(0,.017,.962,.309,.077,finishes.lens);
-  for(const [x,y] of [[-.47,-.22],[.47,-.22],[-.47,.246],[.47,.246]]){
-    const o={offset:[x,y,0],segments:22};
-    turned([[.037,.917],[.039,.926],[.033,.933],[.026,.934],[.001,.932]],finishes.titanium,o);
-    turned([[.014,.934],[.014,.936],[.001,.936]],finishes.black,{...o,segments:6});
+  // A continuous section avoids overlapping circular surfaces at oblique angles.
+  turned([[.432,.916],[.434,.922],[.431,.928],[.424,.934]],finishes.rubber,lensOffset);
+  turned([[.424,.934],[.423,.971],[.415,.988],[.402,.997],[.398,.997]],finishes.graphite,lensOffset);
+  turned([[.398,.997],[.392,1.000],[.387,.999],[.384,.996]],finishes.satin,lensOffset);
+  turned([[.384,.996],[.376,.993],[.371,.987],[.366,.980],[.362,.981],[.358,.976],[.354,.966],[.350,.966],[.345,.958],[.340,.949],[.332,.942],[.319,.938]],finishes.baffle,lensOffset);
+  optics(0,.017,.938,.319,.064,finishes.lens);
+  for(const sign of [-1,1]){
+    for(const y of [-.105,.038,.181]){
+      const x=sign*(.483-.022*Math.abs(y));
+      const o={offset:[x,y,.918],segments:26};
+      turned([[.065,0],[.067,.006],[.063,.012],[.053,.015],[.048,.011]],finishes.graphite,o);
+      optics(x,y,.930,.050,.008,finishes.smoked,28,3);
+    }
+    for(const y of [-.312,.334])fastener(sign*.452,y,.919,.022);
+    // Weather-sealed service door, cast into each flank below the visor.
+    const shellAt=(y)=>.629*Math.pow(Math.max(0,1-Math.pow(Math.abs(y)/.520,3.39)),1/3.39);
+    const door=(u,size,height)=>{
+      const a=u*TAU,y=-.251+powSign(Math.sin(a),.45)*.128*size;
+      return [sign*(shellAt(y)+height),y,.19+sign*powSign(Math.cos(a),.32)*.51*size];
+    };
+    const doorBand=(s0,s1,h0,h1,finish)=>{
+      surface((u,v)=>door(u,s0+(s1-s0)*v,h0+(h1-h0)*v),44,1,finish,true);
+    };
+    doorBand(1.0,.965,.005,.011,finishes.rubber);
+    doorBand(.965,.925,.011,.019,finishes.titanium);
+    doorBand(.925,.0001,.019,.019,finishes.alloy);
+    for(const z of [-.209,.586]){
+      const y=-.262,x=shellAt(y)+.021;
+      surface((u,v)=>{
+        const a=u*TAU,r=.019*v;
+        return [sign*(x+.002*(1-v)),y+r*Math.sin(a),z+sign*r*Math.cos(a)];
+      },22,1,finishes.graphite,true);
+      surface((u,v)=>{
+        const a=u*TAU,r=(.007+.0025*Math.cos(6*a))*v;
+        return [sign*(x+.004),y+r*Math.sin(a),z+sign*r*Math.cos(a)];
+      },24,1,finishes.rubber,true);
+    }
+    // Recessed transverse cooling ribs under the overhanging sunshield.
+    for(let j=0;j<5;j++){
+      const z=-.60+j*.090;
+      surface((u,v)=>{
+        const a=-.78+u*.78, y=Math.sin(a)*.520, x=shellAt(y)+.009;
+        return [sign*x,y,z+v*.038];
+      },12,1,finishes.graphite,sign<0);
+      surface((u,v)=>{
+        const a=-.78+u*.78,y=Math.sin(a)*.520;
+        return [sign*(shellAt(y)+.009-.008*v),y,z+.038+.017*v];
+      },12,1,finishes.titanium,sign<0);
+    }
   }
   // Small status light is separate from the optics so it keeps physical parallax.
   turned([[.039,.922],[.038,.929],[.027,.933],[.001,.934]],finishes.rubber,{offset:[.395,-.323,0],segments:26});
-  optics(.395,-.323,.934,.019,.006,finishes.indicator);
+  optics(.395,-.323,.934,.015,.004,finishes.indicator,20,3);
   // Enclosure brand plate sits flush on the planar portion of the side.
   for(const sign of [-1,1]){
-    surface((u,v)=>[sign*.682,-.078+v*.16,.26+(.5-u)*.65*sign],1,1,finishes.ink,sign<0);
+    surface((u,v)=>{
+      const y=.095+v*.115;
+      const x=.680*Math.pow(1-Math.pow((y-.018)/.576,2/.66),.66/2)+.0014;
+      return [sign*x,y,.31+(.5-u)*.55*sign];
+    },2,6,finishes.ink,sign<0);
   }
-  // Friction joint, turning neck, wall flange and countersunk mounting holes.
+  // Rear body gasket and the stem that connects the body to its under-slung ball.
+  profile([[.59,.495,-.770],[.601,.503,-.75],[.601,.503,-.724]],finishes.graphite,{exp:.59});
+  const socket={offset:[0,0,-.34],axis:'y',segments:56};
+  turned([[.045,-.736],[.104,-.704],[.140,-.657],[.155,-.610],[.154,-.574],[.143,-.531],[.119,-.490],[.082,-.456]],finishes.satin,socket);
+  turned([[.119,-.523],[.161,-.501],[.168,-.475],[.150,-.452]],finishes.graphite,socket);
+  // The weatherproof plate, rigid cast arm and lower socket all stay still.
   articulated=0;
-  const arm={offset:[0,-.12,0],segments:52};
-  turned([[.185,-1.20],[.23,-1.17],[.27,-1.11],[.29,-1.00],[.31,-.91]],finishes.graphite,arm);
-  turned([[.178,-1.34],[.225,-1.30],[.261,-1.24],[.280,-1.17],[.280,-1.12],[.263,-1.065],[.231,-1.02]],finishes.satin,arm);
-  turned([[.198,-1.42],[.22,-1.40],[.23,-1.36],[.218,-1.32],[.175,-1.31]],finishes.graphite,arm);
-  turned([[.259,-1.69],[.224,-1.65],[.179,-1.59],[.177,-1.43],[.185,-1.40]],finishes.side,arm);
-  turned([[.001,-1.81],[.402,-1.81],[.447,-1.798],[.466,-1.775],[.468,-1.72],[.459,-1.69],[.428,-1.663],[.378,-1.65],[.249,-1.64]],finishes.alloy,arm);
-  turned([[.469,-1.766],[.470,-1.753],[.468,-1.745]],finishes.graphite,arm);
+  const arm={offset:[0,-.750,0],segments:58};
+  profile([[.24,.239,-1.63],[.232,.210,-1.569],[.185,.164,-1.48],[.148,.130,-1.28],[.136,.109,-.57],[.155,.121,-.38],[.144,.108,-.274],[.102,.078,-.228],[.001,.001,-.213]],finishes.alloy,{...arm,exp:.68});
+  profile([[.142,.110,-1.2],[.140,.109,-1.185]],finishes.titanium,{...arm,exp:.68});
+  turned([[.001,-.812],[.128,-.811],[.181,-.788],[.195,-.764],[.194,-.720],[.176,-.685],[.157,-.663]],finishes.graphite,socket);
+  turned([[.180,-.733],[.199,-.726],[.201,-.699],[.194,-.680],[.168,-.666]],finishes.titanium,socket);
+  for(let i=0;i<20;i++){
+    surface((u,v)=>{
+      const a=(i+.12+u*.57)*TAU/20,r=.201+.005*Math.sin(u*Math.PI);
+      return [r*Math.cos(a),-.726+.027*v,-.34-r*Math.sin(a)];
+    },3,1,finishes.satin);
+  }
+  turned([[.001,-1.79],[.361,-1.79],[.393,-1.782],[.414,-1.766],[.417,-1.710],[.411,-1.688],[.391,-1.668],[.347,-1.653],[.219,-1.640]],finishes.side,arm);
+  turned([[.417,-1.754],[.418,-1.741],[.417,-1.735]],finishes.graphite,arm);
   for(let i=0;i<3;i++){
     const a=i*TAU/3+.42;
-    const o={offset:[.365*Math.cos(a),-.12+.365*Math.sin(a),0],segments:20};
-    turned([[.047,-1.657],[.041,-1.650],[.026,-1.646],[.001,-1.646]],finishes.satin,o);
-    turned([[.018,-1.645],[.001,-1.645]],finishes.black,{...o,segments:6});
+    fastener(.328*Math.cos(a),-.750+.328*Math.sin(a),-1.648,.028);
   }
   return new Float32Array(vertices);
 }
@@ -252,35 +351,101 @@ function labelTexture(){
   return image;
 }
 
-// Devices without WebGL use pre-rendered views of this exact mesh, loaded on demand.
+function powderTexture(gl) {
+  // A repeatable, mipmapped powder coat remains attached to the housing as it turns.
+  const size=128, pixels=new Uint8Array(size*size*4);
+  let seed=90869;
+  for(let p=0;p<pixels.length;p+=4){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    pixels[p]=seed>>>24;pixels[p+1]=(seed>>>12)&255;
+    pixels[p+2]=128;pixels[p+3]=255;
+  }
+  const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  return tex;
+}
+
+// Orthographic interpolation alone makes small direction changes jump between stills.
+// Project landmarks of the actual 3D enclosure and register adjacent fallback views
+// before blending them. The fixed mount is its own, stationary image layer.
+const atlasColumns=9, yawSamples=25, pitchSamples=3, mountFrame=75;
+const atlasSource=new URL('./camera-angles.webp',import.meta.url).href;
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+
+function fallbackPose(yaw,pitch){
+  return {column:clamp((yaw+1.2)/.1,0,yawSamples-1),row:clamp((pitch+.42)/.35,0,pitchSamples-1)};
+}
+
+function enclosureLandmarks(yaw,pitch) {
+  const sy=Math.sin(yaw),cy=Math.cos(yaw);
+  const sp=Math.sin(pitch-.045),cp=Math.cos(pitch-.045);
+  const mountY=-.59*Math.cos(-.065)-.34*Math.sin(-.065);
+  const pivotZ=.59*Math.sin(-.065)-.34*Math.cos(-.065);
+  const mountX=Math.sin(-.65)*pivotZ-.22,mountZ=Math.cos(-.65)*pivotZ;
+  const marks=[];
+  for(const z of [-.68,.93])for(const y of [-.37,.42])for(const x of [-.51,.51]){
+    const pz=-sp*(y+.59)+cp*(z+.34);
+    const f=1.89/(7.35-(-sy*x+cy*pz+mountZ));
+    marks.push([.5+f*(cy*x+sy*pz+mountX),.5-f*(cp*(y+.59)+sp*(z+.34)+mountY)]);
+  }
+  return marks;
+}
+
+function poseTransform(from,to) {
+  let sx=0,sy=0,tx=0,ty=0;
+  for(let i=0;i<from.length;i++){
+    sx+=from[i][0];sy+=from[i][1];tx+=to[i][0];ty+=to[i][1];
+  }
+  sx/=from.length;sy/=from.length;tx/=from.length;ty/=from.length;
+  let xx=0,xy=0,yy=0,ax=0,ay=0,bx=0,by=0;
+  for(let i=0;i<from.length;i++){
+    const x=from[i][0]-sx,y=from[i][1]-sy,u=to[i][0]-tx,v=to[i][1]-ty;
+    xx+=x*x;xy+=x*y;yy+=y*y;ax+=x*u;ay+=y*u;bx+=x*v;by+=y*v;
+  }
+  const det=xx*yy-xy*xy;
+  const a=(ax*yy-ay*xy)/det,c=(ay*xx-ax*xy)/det;
+  const b=(bx*yy-by*xy)/det,d=(by*xx-bx*xy)/det;
+  return [a,b,c,d,tx-a*sx-c*sy,ty-b*sx-d*sy];
+}
+
 function drawFallback(canvas) {
   const ctx=canvas.getContext('2d');
-  const atlas=new Image();
-  let lastYaw=-.62, lastPitch=-.11, disposed=false;
+  const atlas=new Image(),sampleMarks=new Map();
+  let lastYaw=-.62,lastPitch=-.11,disposed=false;
   function draw(yaw=lastYaw,pitch=lastPitch) {
     lastYaw=yaw;lastPitch=pitch;
-    if(disposed || !ctx || !atlas.complete || !atlas.naturalWidth)return;
+    if(disposed||!ctx||!atlas.complete||!atlas.naturalWidth)return;
     const ratio=Math.min(window.devicePixelRatio||1,2);
     const w=Math.max(1,Math.min(1000,Math.round(canvas.clientWidth*ratio)));
     const h=Math.max(1,Math.min(1000,Math.round(canvas.clientHeight*ratio)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    const size=Math.min(w,h);
-    const index=Math.min(12,Math.max(0,Math.round((yaw+1.2)/.2)));
-    const frame=atlas.naturalWidth/5;
-    const tilt=(pitch+.11)*Math.sin(yaw)*.65;
-    ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);
-    const residual=Math.max(-.1,Math.min(.1,yaw-(index*.2-1.2)));
-    ctx.translate(residual*size*.055,0);
-    ctx.transform(1+residual*Math.sin(yaw)*.18,0,residual*.10,1,0,0);
-    ctx.rotate(tilt);ctx.translate(0,-Math.max(-.25,Math.min(.25,pitch+.11))*size*.09);
-    ctx.drawImage(atlas,(index%5)*frame,Math.floor(index/5)*frame,frame,frame,-size/2,-size/2,size,size);
+    const size=Math.min(w,h),left=(w-size)/2,top=(h-size)/2,tile=atlas.naturalWidth/atlasColumns;
+    const{column,row}=fallbackPose(yaw,pitch),x0=Math.floor(column),y0=Math.floor(row);
+    const x1=Math.min(x0+1,yawSamples-1),y1=Math.min(y0+1,pitchSamples-1),fx=column-x0,fy=row-y0;
+    const samples=[[x0,y0,(1-fx)*(1-fy)],[x1,y0,fx*(1-fy)],[x0,y1,(1-fx)*fy],[x1,y1,fx*fy]];
+    const target=enclosureLandmarks(clamp(yaw,-1.26,1.26),clamp(pitch,-.48,.38));
+    const paintFrame=index=>ctx.drawImage(atlas,(index%atlasColumns)*tile,Math.floor(index/atlasColumns)*tile,tile,tile,0,0,1,1);
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
+    ctx.globalCompositeOperation='lighter';
+    for(const [x,y,weight] of samples){
+      if(weight<.0001)continue;
+      const index=y*yawSamples+x;
+      if(!sampleMarks.has(index))sampleMarks.set(index,enclosureLandmarks(-1.2+x*.1,-.42+y*.35));
+      const[a,b,c,d,e,f]=poseTransform(sampleMarks.get(index),target);
+      ctx.setTransform(a*size,b*size,c*size,d*size,left+e*size,top+f*size);
+      ctx.globalAlpha=weight;paintFrame(index);
+    }
+    ctx.globalCompositeOperation='destination-over';ctx.globalAlpha=1;
+    ctx.setTransform(size,0,0,size,left,top);paintFrame(mountFrame);
     ctx.restore();
   }
-  atlas.onload=()=>draw();
-  atlas.src=new URL('./camera-angles.webp',import.meta.url).href;
+  atlas.onload=()=>draw();atlas.src=atlasSource;
   return {draw,destroy(){disposed=true;atlas.onload=null;}};
 }
-
 function webGLModel(canvas,gl) {
   const shaders=[];
   const compile=(type,source)=>{
@@ -303,52 +468,75 @@ function webGLModel(canvas,gl) {
     gl.vertexAttribPointer(attr,count,gl.FLOAT,false,56,offset*4);offset+=count;
   }
   const decal=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,decal);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,labelTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  const angles=gl.getUniformLocation(program,'uAngles'), scale=gl.getUniformLocation(program,'uScale'), tick=gl.getUniformLocation(program,'uTick');
+  const powder=powderTexture(gl);
+  const environment=gl.createTexture(),photo=new Image();
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,environment);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array([49,52,51]));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const angles=gl.getUniformLocation(program,'uAngles'), scale=gl.getUniformLocation(program,'uScale'), focusUniform=gl.getUniformLocation(program,'uFocus');
   gl.uniform1i(gl.getUniformLocation(program,'uDecal'),0);
+  gl.uniform1i(gl.getUniformLocation(program,'uPowder'),1);
+  gl.uniform1i(gl.getUniformLocation(program,'uFacade'),2);
   gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
   const count=model.length/14;
-  let disposed=false;
-  return {
-    draw(yaw=-.62,pitch=-.06,time=0){
+  let disposed=false,pose=[-.62,-.06,0,0];
+  const renderer={
+    draw(yaw=-.62,pitch=-.06,time=0,focus=0){
       if(disposed||gl.isContextLost())return;
+      pose[0]=yaw;pose[1]=pitch;pose[2]=time;pose[3]=focus;
       const ratio=Math.min(window.devicePixelRatio||1,2);
       const width=Math.max(1,Math.min(1300,Math.round(canvas.clientWidth*ratio)));
       const height=Math.max(1,Math.min(1300,Math.round(canvas.clientHeight*ratio)));
       if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
       gl.viewport(0,0,width,height);
-      gl.uniform2f(scale,4.7*Math.min(1,height/width),4.7*Math.min(1,width/height));
-      gl.uniform2f(angles,yaw,pitch);gl.uniform1f(tick,(time||0)*.001);
+      gl.uniform2f(scale,3.78*Math.min(1,height/width),3.78*Math.min(1,width/height));
+      gl.uniform2f(angles,yaw,pitch);gl.uniform1f(focusUniform,Math.max(0,Math.min(1,focus)));
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,count);
     },
     destroy(){
-      disposed=true;gl.deleteBuffer(buffer);gl.deleteTexture(decal);gl.deleteProgram(program);
+      disposed=true;photo.onload=null;gl.deleteBuffer(buffer);gl.deleteTexture(decal);gl.deleteTexture(powder);gl.deleteTexture(environment);gl.deleteProgram(program);
       shaders.forEach(shader=>gl.deleteShader(shader));
     }
   };
+  photo.onload=()=>{
+    if(disposed||gl.isContextLost())return;
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,environment);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,photo);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    renderer.draw(...pose);
+  };
+  photo.src=new URL('./assets/reflexo-fachada.webp',import.meta.url).href;
+  return renderer;
 }
 
 export function createCamera(canvas) {
   const options={alpha:true,antialias:true,premultipliedAlpha:false,depth:true,powerPreference:'low-power'};
   const gl=canvas.getContext('webgl',options);
   if(!gl)return drawFallback(canvas);
-  let renderer, lastYaw=-.62, lastPitch=-.06, lastTime=0;
+  let renderer, lastYaw=-.62, lastPitch=-.06, lastTime=0, lastFocus=0;
   function showPoster() {
-    const index=Math.min(12,Math.max(0,Math.round((lastYaw+1.2)/.2)));
-    canvas.style.backgroundImage=`url("${new URL('./camera-angles.webp',import.meta.url).href}")`;
-    canvas.style.backgroundSize='500% 300%';
+    const {column,row}=fallbackPose(lastYaw,lastPitch);
+    const index=Math.round(row)*yawSamples+Math.round(column);
+    const position=n=>`${(n%atlasColumns)*12.5}% ${Math.floor(n/atlasColumns)*12.5}%`;
+    canvas.style.backgroundImage=`url("${atlasSource}"),url("${atlasSource}")`;
+    canvas.style.backgroundSize='900% 900%';
     canvas.style.backgroundRepeat='no-repeat';
-    canvas.style.backgroundPosition=`${(index%5)*25}% ${Math.floor(index/5)*50}%`;
+    canvas.style.backgroundPosition=`${position(index)},${position(mountFrame)}`;
   }
   function restore() {
     try {
       renderer=webGLModel(canvas,gl);
-      renderer.draw(lastYaw,lastPitch,lastTime);
+      renderer.draw(lastYaw,lastPitch,lastTime,lastFocus);
       canvas.style.removeProperty('background-image');
     } catch {
       renderer=null;
@@ -363,9 +551,9 @@ export function createCamera(canvas) {
   canvas.addEventListener('webglcontextrestored',restore);
   restore();
   return {
-    draw(yaw=lastYaw,pitch=lastPitch,time=lastTime){
-      lastYaw=yaw;lastPitch=pitch;lastTime=time;
-      if(renderer)renderer.draw(yaw,pitch,time);
+    draw(yaw=lastYaw,pitch=lastPitch,time=lastTime,focus=lastFocus){
+      lastYaw=yaw;lastPitch=pitch;lastTime=time;lastFocus=focus;
+      if(renderer)renderer.draw(yaw,pitch,time,focus);
       else showPoster();
     },
     destroy(){
