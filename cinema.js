@@ -18,6 +18,9 @@ const shots = Array.from(document.querySelectorAll(".stage .reveal"), node => ({
   details:Array.from(node.querySelectorAll("button, .project-caption, h2, p:not(.eyebrow)"))
 }));
 const timers = new WeakMap();
+const typeSelector = ".stage h2, .stage p, .stage .service-list button > span, .stage .project-caption > span, .stage .env-switch button, .stage .text-link";
+let lines = [];
+const clearance = {x:0, y:0, goalX:0, goalY:0, measuredAt:NaN};
 let width, height, headerHeight, heroHeight, mobile, route = [], dockAt, dockX, dockY;
 let attention = null, attentionSince = 0, lastLock = -Infinity;
 let position = scrollY, lastY = scrollY, speed = 0, lastPaint = -Infinity;
@@ -120,6 +123,73 @@ function mark(el, fraction = .42) {
   return {x:r.left+r.width*fraction, y:r.top+scrollY+Math.min(r.height*.48,104)};
 }
 
+// Typography occupies only part of its column. Measure the printed lines once
+// so the camera can slide past a caption without obscuring it or jumping lanes.
+function measureLines() {
+  const range = document.createRange();
+  const pageY = scrollY;
+  lines = [];
+  for (const block of document.querySelectorAll(typeSelector)) {
+    const words = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      if (!words.currentNode.textContent.trim()) continue;
+      range.selectNodeContents(words.currentNode);
+      for (const box of range.getClientRects()) {
+        if (box.width > 1) lines.push({left:box.left, right:box.right, top:box.top+pageY, bottom:box.bottom+pageY});
+      }
+    }
+  }
+  clearance.measuredAt = NaN;
+}
+
+function clearType(pose, pageY, dt) {
+  if (pageY < heroHeight*.53 || pageY >= dockAt) {
+    clearance.x = clearance.y = clearance.goalX = clearance.goalY = 0;
+    clearance.measuredAt = NaN;
+    return;
+  }
+  if (!Number.isFinite(clearance.measuredAt) || Math.abs(pageY-clearance.measuredAt) > .7) {
+    clearance.measuredAt = pageY;
+    const size = pose.size;
+    const left = size*.49+5, right = size*.49+5, above = size*.33+5, below = size*.40+5;
+    const x = pose.x, y = pose.y+pageY;
+    const nearby = lines.filter(line =>
+      line.bottom > y-above-size && line.top < y+below+size &&
+      line.right > x-left-size && line.left < x+right+size);
+    function overlap(dx,dy) {
+      let area = 0;
+      for (const line of nearby) {
+        const w = Math.min(x+dx+right,line.right)-Math.max(x+dx-left,line.left);
+        const h = Math.min(y+dy+below,line.bottom)-Math.max(y+dy-above,line.top);
+        if (w>0 && h>0) area += w*h;
+      }
+      return area;
+    }
+    let best = 100*overlap(0,0), bestX = 0, bestY = 0;
+    if (best > 0) {
+      function consider(dx,dy) {
+        if (Math.abs(dx)>size || Math.abs(dy)>size || x+dx<width*.042 || x+dx>width*.96 ||
+            pose.y+dy<headerHeight+above*.45 || pose.y+dy>height-below*.5) return;
+        const travel = dx*dx+dy*dy;
+        const continuity = (dx-clearance.goalX)**2+(dy-clearance.goalY)**2;
+        const cost = travel + .12*continuity + 100*overlap(dx,dy);
+        if (cost<best) { best=cost; bestX=dx; bestY=dy; }
+      }
+      for (const line of nearby) {
+        consider(line.left-right-x,0); consider(line.right+left-x,0);
+        consider(0,line.top-below-y); consider(0,line.bottom+above-y);
+      }
+    }
+    clearance.goalX=bestX; clearance.goalY=bestY;
+  }
+  const settling = 1-Math.exp(-dt*11);
+  clearance.x=mix(clearance.x,clearance.goalX,settling);
+  clearance.y=mix(clearance.y,clearance.goalY,settling);
+  const release=ease((dockAt-pageY)/(height*.22));
+  pose.x+=clearance.x*release;
+  pose.y+=clearance.y*release;
+}
+
 function measure() {
   width = document.documentElement.clientWidth;
   height = innerHeight;
@@ -137,6 +207,7 @@ function measure() {
       child.style.setProperty("--develop-delay", Math.min(i*32,150)+"ms"));
   }
   nav.forEach(item => { item.top=documentTop(item.node); });
+  measureLines();
   lastPaint = -Infinity;
   wake();
 }
@@ -240,7 +311,9 @@ function frame(time) {
       expose(shot,true);
   }
   const pose=poseAt(still?0:position);
+  const courseX=pose.x;
   if (still) pose.y-=actual;
+  else clearType(pose,position,dt);
   if (moved) placeMount(pose,position,still);
   if (pose.y+pose.size*.65<0) {
     housing.style.visibility="hidden";
@@ -278,7 +351,7 @@ function frame(time) {
   servo(pan,desiredYaw,dt,13,3.6,.89);
   servo(tilt,desiredPitch,dt,11,2.65,.94);
   const lead=poseAt(clamp(position+speed*.11,0,dockAt));
-  const rolling=position>dockAt||visitor>.98?0:clamp((lead.x-pose.x)/width*.36,-.038,.038);
+  const rolling=position>dockAt||visitor>.98?0:clamp((lead.x-courseX)/width*.36,-.038,.038);
   servo(bank,rolling,dt,9,.25);
   const error=Math.hypot(pan.angle-directed.yaw,tilt.angle-directed.pitch);
   const locked=error<.115 && Math.hypot(pan.velocity,tilt.velocity)<.96;
@@ -316,6 +389,7 @@ let resizeFrame=0;
 function resize() { cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(measure); }
 window.addEventListener("resize",resize);
 new ResizeObserver(resize).observe(document.body);
+new MutationObserver(measureLines).observe(one("#env-text"),{childList:true,characterData:true,subtree:true});
 document.fonts.ready.then(measure);
 document.addEventListener("visibilitychange",()=>{ if (!document.hidden) {previousTime=0;wake();} });
 dialog.addEventListener("close",wake);
