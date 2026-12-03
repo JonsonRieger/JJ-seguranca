@@ -9,3 +9,4 @@ Na raiz do projeto, execute `python -m http.server 8000` e abra `http://localhos
 ## Vercel
 
 Importe este repositório e use a raiz do projeto. O site é estático e dispensa instalação de dependências, comando de build e variáveis de ambiente.
+
