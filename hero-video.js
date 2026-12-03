@@ -39,10 +39,18 @@ function addSource(path, type) {
   film.append(source);
 }
 
+function pauseFilm() {
+  if (playRequest !== null) {
+    revision++;
+    playRequest = null;
+  }
+  film.pause();
+}
+
 function syncFilm() {
   if (posterOnly()) { clearFilm(); return; }
   if (!shouldPlay()) {
-    film.pause();
+    pauseFilm();
     return;
   }
 
@@ -102,7 +110,7 @@ if ("IntersectionObserver" in window) {
 for (const preference of [portrait, reducedMotion, reducedData]) preference.addEventListener("change", syncFilm);
 connection?.addEventListener?.("change", syncFilm);
 document.addEventListener("visibilitychange", syncFilm);
-window.addEventListener("pagehide", () => { pageActive = false; film.pause(); });
+window.addEventListener("pagehide", () => { pageActive = false; pauseFilm(); });
 window.addEventListener("pageshow", () => { pageActive = true; syncFilm(); });
 // A browser in low-power mode may permit playback only after the first gesture.
 hero.addEventListener("pointerdown", syncFilm, {once: true, passive: true});
