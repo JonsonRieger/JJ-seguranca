@@ -1,0 +1,291 @@
+/* Local DOM port of the Macbook Scroll from the supplied motion catalogue. */
+.notebook-host {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  overflow: clip;
+  width: 100%;
+  min-width: 0;
+}
+.nb-frame,
+.nb-frame *,
+.nb-frame *::before,
+.nb-frame *::after {
+  box-sizing: border-box;
+}
+.nb-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  user-select: none;
+  pointer-events: none;
+}
+.nb-camera {
+  position: absolute;
+  top: var(--nb-top, 0px);
+  left: 50%;
+  width: 512px;
+  transform: translateX(-50%) scale(var(--nb-fit, 1));
+  transform-origin: center top;
+}
+.nb-device-scale {
+  width: 512px;
+  transform: scale(var(--nb-catalog-scale, 1));
+  transform-origin: center top;
+}
+.nb-world {
+  position: relative;
+  width: 512px;
+  transform: translateY(var(--nb-world-y, 0px));
+}
+.nb-device {
+  position: relative;
+  width: 512px;
+  height: 544px;
+  perspective: 800px;
+}
+.nb-lid {
+  position: relative;
+  z-index: 1;
+  width: 512px;
+  height: 192px;
+  perspective: 800px;
+}
+.nb-back {
+  position: relative;
+  width: 512px;
+  height: 192px;
+  border-radius: 16px;
+  padding: 8px;
+  background: #010101;
+  transform: perspective(800px) rotateX(-25deg) translateZ(0);
+  transform-origin: center bottom;
+  transform-style: preserve-3d;
+}
+.nb-back-inset {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 0 2px #171717;
+  background: #0a0b0b;
+}
+.nb-back-mark {
+  width: 15px;
+  height: 15px;
+  display: block;
+  object-fit: contain;
+  opacity: .62;
+}
+.nb-screen {
+  position: absolute;
+  inset: 0;
+  width: 512px;
+  height: 384px;
+  border-radius: 16px;
+  padding: 8px;
+  background: #010101;
+  transform-origin: center top;
+  transform-style: preserve-3d;
+  transform: translateY(var(--nb-screen-y, 0px)) scaleX(var(--nb-sx, 1.2)) scaleY(var(--nb-sy, .6)) rotateX(var(--nb-rx, -28deg));
+}
+.nb-bezel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid #525450;
+  border-radius: 9px;
+  background: #111211;
+  box-shadow: inset 0 1px 0 #555856, inset 0 -1px 0 #30322e;
+}
+.nb-bezel::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #373d3f;
+}
+.nb-glass {
+  position: absolute;
+  inset: 7px 5px 6px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #151714;
+}
+.nb-glass > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.nb-base {
+  position: relative;
+  width: 512px;
+  height: 352px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #d9dadb;
+  box-shadow: inset 0 1px 1px #fafafa, inset 0 -2px 2px #707377;
+}
+.nb-hinge-bay {
+  position: relative;
+  width: 100%;
+  height: 40px;
+}
+.nb-hinge {
+  height: 16px;
+  width: 80%;
+  margin: 0 auto;
+  background: #050505;
+}
+.nb-deck {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: start;
+}
+.nb-speaker-bay {
+  width: 10%;
+  flex: 0 0 10%;
+  overflow: hidden;
+  margin: 0 auto;
+}
+.nb-speaker {
+  height: 160px;
+  margin-top: 8px;
+  padding: 0 .5px;
+  background-image: radial-gradient(circle, #08080a .5px, transparent .5px);
+  background-size: 3px 3px;
+}
+.nb-keyboard-bay {
+  width: 80%;
+  flex: 0 0 80%;
+  margin: 0 auto;
+}
+.nb-keys {
+  height: 100%;
+  margin: 0 4px;
+  padding: 4px;
+  border-radius: 6px;
+  background: #050505;
+  transform: translateZ(0);
+}
+.nb-row {
+  display: flex;
+  flex: none;
+  width: 100%;
+  margin: 0 0 2px;
+  gap: 2px;
+}
+.nb-key {
+  flex: 0 0 auto;
+  padding: .5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .2);
+}
+.nb-keycap {
+  width: var(--nb-key-width, 24px);
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3.5px;
+  background: #0a090d;
+  color: #fff;
+  box-shadow: inset 0 -.5px 2px #0d0d0f, inset -.5px 0 2px #0d0d0f;
+}
+.nb-legend {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font: 400 5px/1.25 Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+.nb-legend > span { display: block; }
+.nb-leg-left,
+.nb-leg-right {
+  align-items: end;
+  padding: 0 4px 2px;
+}
+.nb-leg-left .nb-legend { align-items: start; }
+.nb-leg-right .nb-legend { align-items: end; }
+.nb-function .nb-legend,
+.nb-tilde .nb-legend { gap: 4px; }
+.nb-key-icon {
+  display: block;
+  width: 6px;
+  height: 6px;
+  stroke-width: 1.75;
+}
+.nb-touch-ring {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  border-radius: 50%;
+  background: linear-gradient(#191919 20%, #000 50%, #191919 95%);
+}
+.nb-touch-ring::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #000;
+}
+.nb-mod .nb-legend {
+  height: 100%;
+  justify-content: space-between;
+  padding: 4px;
+}
+.nb-mod .nb-legend > :first-child { align-self: end; }
+.nb-mod .nb-legend > :last-child,
+.nb-mod-reverse .nb-legend > :first-child { align-self: start; }
+.nb-arrows {
+  display: flex;
+  width: 78.4px;
+  height: 24px;
+  margin-top: 2px;
+  padding: .5px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+}
+.nb-arrows > div { display: flex; }
+.nb-arrows .nb-keycap { height: 12px; }
+.nb-trackpad {
+  width: 40%;
+  height: 128px;
+  margin: 4px auto;
+  border-radius: 12px;
+  box-shadow: inset 0 0 1px 1px #0003;
+}
+.nb-thumb {
+  position: absolute;
+  inset: auto 0 0;
+  width: 80px;
+  height: 8px;
+  margin: auto;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(to top, #272729, #050505);
+}
+.nb-port {
+  position: absolute;
+  top: 31%;
+  width: 2px;
+  height: 10px;
+  border-radius: 2px;
+  background: #202223;
+}
+.nb-port[data-notebook-port="left"] { left: 0; }
+.nb-port[data-notebook-port="right"] { right: 0; }

@@ -1,0 +1,42 @@
+/* Local adaptations of Liquid Glass, 3D Card and Parallax Hero Images. */
+[data-glass] {
+  border-radius: var(--glass-radius, 999px);
+  background-color: var(--glass-tint, rgb(18 18 21 / 72%));
+  -webkit-backdrop-filter: var(--catalog-glass-filter, blur(20px) saturate(1.4));
+  backdrop-filter: var(--catalog-glass-filter, blur(20px) saturate(1.4));
+}
+:where([data-glass]) { position: relative; }
+.catalog-glass-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(238 231 217 / 25%), inset 0 1px 0 rgb(255 255 255 / 30%);
+}
+.catalog-glass-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-card-3d], [data-card-3d] [data-depth] { transform-style: preserve-3d; }
+  [data-parallax] { translate: var(--catalog-x, 0px) var(--catalog-y, 0px); }
+}
+[data-parallax-position] { position: absolute; }
+[data-parallax-position="top-left"] { top: 8%; left: 4%; }
+[data-parallax-position="top-right"] { top: 8%; right: 4%; }
+[data-parallax-position="mid-left"] { top: 38%; left: 6%; }
+[data-parallax-position="mid-right"] { top: 38%; right: 6%; }
+[data-parallax-position="bottom-left"] { top: 68%; left: 4%; }
+[data-parallax-position="bottom-right"] { top: 68%; right: 4%; }
+[data-parallax-position="far-left"] { top: 52%; left: 2%; }
+[data-parallax-position="far-right"] { top: 52%; right: 2%; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glass] {
+    background-color: var(--glass-opaque, #151618);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -9,7 +9,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const hero = one("#inicio"), copy = one(".hero-content"), accent = one(".hero h1 em");
 const film = one(".hero-photo"), shutter = one(".hero-shutter"), pier = one(".hero-pier");
 const housing = one("#optic"), camera = createCamera(one("#optic-canvas"));
-const central = one("#central"), plan = one("#plan-box"), dialog = one("#detail-dialog");
+const central = one("#central"), anchor = one("#camera-anchor"), dialog = one("#detail-dialog");
 const sections = Array.from(document.querySelectorAll(".stage"));
 const nav = Array.from(document.querySelectorAll("#nav a"), link => ({link, node:one(link.hash)}));
 const shots = Array.from(document.querySelectorAll(".stage .reveal"), node => ({
@@ -17,8 +17,11 @@ const shots = Array.from(document.querySelectorAll(".stage .reveal"), node => ({
   subject:node.querySelector("h2, .project-img, button") || node,
   details:Array.from(node.querySelectorAll("button, .project-caption, h2, p:not(.eyebrow)"))
 }));
+const envSection = one("#ambientes");
+shots.splice(1,0,{node:envSection.querySelector(".env-pin"),section:envSection,subject:envSection,details:[]});
+for (const shot of shots) shot.pinned=shot.section.matches("#solucoes,#ambientes");
 const timers = new WeakMap();
-const typeSelector = ".stage h2, .stage p, .stage .service-list button > span, .stage .project-caption > span, .stage .env-switch button, .stage .text-link";
+const typeSelector = ".projects h2,.projects p,.stage .project-caption > span,.about h2,.about p,.about .text-link";
 let lines = [];
 const clearance = {x:0, y:0, goalX:0, goalY:0, measuredAt:NaN};
 let width, height, headerHeight, heroHeight, mobile, route = [], dockAt, dockX, dockY;
@@ -76,23 +79,30 @@ function buildRoute() {
     at(heroHeight*.15, mobile?.66:.775, mobile?.235:.47, large*.96),
     at(heroHeight*.40, mobile?.82:.83, mobile?.20:.395, large*.62)
   ];
-  const stations = mobile ? [[.925,.142],[.095,.17],[.92,.148],[.105,.17]]
-    : [[.215,.765],[.825,.38],[.855,.235],[.195,.425]];
+  const stations = mobile ? [[.90,.145],[.14,.24],[.92,.148],[.105,.17]]
+    : [[.385,.22],[.84,.30],[.855,.235],[.195,.425]];
   sections.forEach((section, index) => {
     const top = documentTop(section), [x,y] = stations[index];
     const arrival = Math.max(route.at(-1).s+1, top-height*.34);
     route.push(at(arrival, x, y, small));
+    if(index<2) {
+      const travel=section.offsetHeight-height;
+      const intermediate=index===0?(mobile?[.89,.24]:[.36,.77]):(mobile?[.86,.22]:[.78,.55]);
+      route.push(at(top+travel*.48,...intermediate,small*.84));
+    }
     const drift = mobile ? .017 : .038;
     route.push(at(Math.max(arrival+10,top+section.offsetHeight-height*.83),
       x+(x>.5?-drift:drift), y+(mobile?.028:.048), small*.93));
   });
-  const rect = plan.getBoundingClientRect();
-  dockX = mobile ? width*.87 : rect.right-Math.min(width*.038,54);
-  dockY = rect.top+scrollY+(mobile?-24:-16);
-  const total = Math.max(1, document.documentElement.scrollHeight-height);
-  dockAt = Math.max(route.at(-1).s+1, documentTop(central)-height*.24,
-    Math.min(total*.56, dockY-height*.19));
-  route.push({s:dockAt,x:dockX,y:dockY-dockAt,size:small*.82});
+  const rect = anchor.getBoundingClientRect();
+  dockX=rect.left; dockY=rect.top+scrollY;
+  const focalSize=mobile?Math.min(width*1.64,height*.95):Math.min(width*.92,height*1.45,1150);
+  anchor.style.setProperty('--dock-size',focalSize+'px');
+  dockAt=Math.max(route.at(-1).s+2,dockY-height*.48);
+  const approach=dockAt-height*.38;
+  if (approach>route.at(-1).s+1)
+    route.push(at(approach,mobile?.32:.37,.42,mix(small,focalSize,.38)));
+  route.push({s:dockAt,x:dockX,y:dockY-dockAt,size:focalSize});
   // Shape-preserving cubic tangents keep velocity continuous through the waypoints.
   route.forEach((key, i) => {
     key.tangent = {};
@@ -143,7 +153,7 @@ function measureLines() {
 }
 
 function clearType(pose, pageY, dt) {
-  if (pageY < heroHeight*.53 || pageY >= dockAt) {
+  if (pageY < heroHeight*.53 || pageY >= dockAt-height*.52) {
     clearance.x = clearance.y = clearance.goalX = clearance.goalY = 0;
     clearance.measuredAt = NaN;
     return;
@@ -198,6 +208,13 @@ function measure() {
   heroHeight = hero.offsetHeight;
   buildRoute();
   for (const shot of shots) {
+    if (shot.pinned) {
+      shot.top=documentTop(shot.section);
+      shot.bottom=shot.top+shot.section.offsetHeight;
+      shot.mark={x:width*(shot.section===envSection?.32:.66),y:shot.top+height*.43};
+      shot.points=[];
+      continue;
+    }
     const r = shot.node.getBoundingClientRect();
     shot.top = r.top+scrollY;
     shot.bottom = r.bottom+scrollY;
@@ -275,7 +292,7 @@ function drawPose(pose, roll, yaw, pitch, time, opticalFocus) {
   // Smaller backing buffers on the distant shots save fill rate. The fixed tier
   // prevents reallocation on every scroll tick while the model changes size.
   const large=mobile?390:620, small=mobile?144:248;
-  const base=pose.size>(bufferSize===large?small*1.25:small*1.53)?large:small;
+  const base=pose.size>large*1.22?(mobile?600:900):pose.size>(bufferSize>=large?small*1.25:small*1.53)?large:small;
   if (base!==bufferSize) {
     housing.style.width=housing.style.height=base+"px";
     housing.style.transformOrigin="0 0";
@@ -330,6 +347,15 @@ function frame(time) {
   let target={x:mobile?width*.45:dockX-width*.19,y:dockY-actual+height*.2};
   if (attention && position<dockAt-height*.09) {
     let pageMark=attention.mark;
+    if(attention.pinned) {
+      const env=attention.section===envSection;
+      const usable=height-headerHeight;
+      const pinTop=Math.min(Math.max(attention.top-actual,headerHeight),attention.bottom-actual-usable);
+      const sectionProgress=clamp((actual-attention.top)/Math.max(1,attention.bottom-attention.top-usable));
+      const scan=Math.sin(sectionProgress*Math.PI*(env?8:12));
+      pageMark={x:width*((env?(mobile?.38:.33):(mobile?.47:.71))+.07*scan),
+        y:actual+pinTop+usable*((env?(mobile?.62:.46):(mobile?.60:.52))+.038*scan)};
+    }
     if (attention.node.dataset.phase!=="waiting" && attention.points.length) {
       const reading=attention.points.filter(p=>p.y-actual>headerHeight+18 && p.y-actual<height*.85);
       if (reading.length && time-attentionSince>1650)
@@ -346,8 +372,10 @@ function frame(time) {
   const userAim=aimAt(pointer.x,pointer.y,pose);
   const heroPan=mix(idle.yaw,clamp(userAim.yaw,-1.06,.72),pointerWeight*.91);
   const heroTilt=mix(idle.pitch,clamp(userAim.pitch,-.34,.34),pointerWeight*.85);
-  const desiredYaw=mix(directed.yaw,heroPan,visitor)+Math.sin(seconds*1.22)*.010;
-  const desiredPitch=mix(directed.pitch,heroTilt,visitor)+Math.sin(seconds*.94+.7)*.008;
+  const front=ease((position-dockAt+height*.67)/(height*.61));
+  const desiredYaw=mix(mix(directed.yaw,heroPan,visitor)+Math.sin(seconds*1.22)*.010,0,front);
+  const desiredPitch=mix(mix(directed.pitch,heroTilt,visitor)+Math.sin(seconds*.94+.7)*.008,.052,front);
+  if (jumped && front>.99) {pan.angle=0;tilt.angle=.052;pan.velocity=tilt.velocity=0;}
   servo(pan,desiredYaw,dt,13,3.6,.89);
   servo(tilt,desiredPitch,dt,11,2.65,.94);
   const lead=poseAt(clamp(position+speed*.11,0,dockAt));
@@ -389,7 +417,6 @@ let resizeFrame=0;
 function resize() { cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(measure); }
 window.addEventListener("resize",resize);
 new ResizeObserver(resize).observe(document.body);
-new MutationObserver(measureLines).observe(one("#env-text"),{childList:true,characterData:true,subtree:true});
 document.fonts.ready.then(measure);
 document.addEventListener("visibilitychange",()=>{ if (!document.hidden) {previousTime=0;wake();} });
 dialog.addEventListener("close",wake);

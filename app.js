@@ -67,33 +67,6 @@ dialog.addEventListener("click",e=>{
   const r=dialog.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
 });
-const environments={
-  residencia:["assets/acesso.webp","Entrada residencial com leitor de acesso","Veja quem chegou, converse pelo interfone e controle a abertura do portão da sua casa."],
-  condominio:["assets/ambiente-condominio.webp","Ambiente condominial","Organize o acesso de moradores e visitantes e acompanhe as áreas de circulação compartilhadas."],
-  comercio:["assets/ambiente-comercial.webp","Ambiente comercial","Acompanhe entradas, atendimento e movimentação no estabelecimento durante o expediente e depois do fechamento."],
-  industria:["assets/ambiente-industrial.webp","Instalação industrial","Integre o controle de entrada, o monitoramento do galpão e a proteção dos limites do terreno."]
-};
-let requested=0;
-all("[data-env]").forEach(button=>button.addEventListener("click",async()=>{
-  const selection=++requested,[src,alt,description]=environments[button.dataset.env];
-  all("[data-env]").forEach(b=>b.setAttribute("aria-pressed",String(button===b)));
-  one("#env-text").textContent=description;
-  const img=one("#environment-img"),next=new Image();next.src=src;
-  try{await next.decode();}catch{return;}
-  if(selection!==requested)return;
-  img.src=src;img.alt=alt+", imagem ilustrativa";
-  if(!reduced.matches)img.animate([{opacity:.3,transform:"scale(1.025)"},{opacity:1,transform:"scale(1)"}],{duration:600,easing:"ease-out"});
-}));
-const zones={
-  cftv:["Videomonitoramento","Câmeras acompanham entradas e áreas de circulação."],
-  acesso:["Controle de acesso","Um terminal identifica quem solicita a entrada no imóvel."],
-  perimetro:["Proteção perimetral","O perímetro delimita a primeira área de proteção do projeto."]
-};
-all("[data-zone]").forEach(b=>b.addEventListener("click",()=>{
-  all("[data-zone]").forEach(pin=>pin.setAttribute("aria-pressed",String(pin===b)));
-  const [name,desc]=zones[b.dataset.zone];
-  one("#zone-title").textContent=name;one("#zone-text").textContent=desc;
-}));
 const reviews=[
   ["Thiago Alvarenga","Novembro","A instalação foi limpa e rápida, o portão foi configurado com uma abertura e velocidade segura, sem bater.","Ci9DQUlRQUNvZENodHljRjlvT25GTGRVaEtNR1pyYkdKclFubGxkalJJTkRrdE4zYxAB"],
   ["Brener Bregua","Outubro","E o mais importante: sempre dá suporte a qualquer momento em caso de dúvidas com o equipamento","Ci9DQUlRQUNvZENodHljRjlvT2kxME1rdEJTazUyVkRCUVlYWkhTVEZOTjNoNVJGRRAB"],
@@ -121,4 +94,5 @@ one("#contact-form").addEventListener("submit",event=>{
   if(d.get("necessidade").trim())lines.push("Necessidade: "+d.get("necessidade").trim());
   window.open(wa(lines.join("\n")),"_blank","noopener,noreferrer");
 });
+import("./stories.js").then(module => module.initStories()).catch(error=>console.error("Cenas de rolagem",error));
 import("./cinema.js").catch(()=>{document.body.classList.remove("motion");});

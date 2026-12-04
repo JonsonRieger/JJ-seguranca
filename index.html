@@ -10,6 +10,9 @@
   <link rel="preload" as="image" href="assets/hero-fachada-mobile-poster.webp" media="(max-width: 720px) and (orientation: portrait)" fetchpriority="high">
   <link rel="preload" as="image" href="assets/hero-fachada-poster.webp" media="(min-width: 721px), (orientation: landscape)" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="catalog.css">
+  <link rel="stylesheet" href="notebook.css">
+  <link rel="stylesheet" href="stories.css">
 </head>
 <body>
   <a class="skip" href="#solucoes">Pular para as soluções</a>
@@ -21,7 +24,7 @@
     <div class="nav-shell">
       <a class="brand" href="#inicio" aria-label="JJ Segurança Eletrônica, início"><img src="assets/escudo.webp" alt=""><span>JJ Segurança<small>ELETRÔNICA</small></span></a>
       <nav id="nav" aria-label="Navegação principal"><a href="#solucoes">Soluções</a><a href="#projetos">Projetos</a><a href="#sobre">A JJ</a><a href="#manutencao">Manutenção</a><a href="#contato">Contato</a></nav>
-      <a class="header-cta" href="https://wa.me/5521971432725?text=Ol%C3%A1%21%20Gostaria%20de%20um%20or%C3%A7amento%20para%20meu%20im%C3%B3vel." target="_blank" rel="noopener">Solicitar orçamento</a>
+      <a class="header-cta" data-glass href="https://wa.me/5521971432725?text=Ol%C3%A1%21%20Gostaria%20de%20um%20or%C3%A7amento%20para%20meu%20im%C3%B3vel." target="_blank" rel="noopener">Solicitar orçamento</a>
       <button class="menu-toggle" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span></button>
     </div>
   </header>
@@ -44,44 +47,168 @@
       </div>
       <div class="hero-foot wrap"><span><i class="signal"></i> Niterói &amp; São Gonçalo</span><a href="#solucoes"><span class="scroll-line"></span>Explore as soluções</a></div>
     </section>
-    <section id="solucoes" class="section services stage" data-track="services">
-      <div class="wrap split"><div class="section-intro reveal"><p class="eyebrow"><i></i> Soluções integradas</p><h2>A proteção começa<br><em>no projeto.</em></h2><p>Cada imóvel tem uma rotina. A JJ combina as tecnologias que fazem sentido para quem entra, sai e permanece nele.</p></div>
-      <div class="service-list reveal" aria-label="Explore as soluções">
-        <button data-service="cftv"><svg><use href="#i-lens"/></svg><span>Câmeras e videomonitoramento</span><b>+</b></button>
-        <button data-service="alarme"><svg><use href="#i-wave"/></svg><span>Alarmes de segurança</span><b>+</b></button>
-        <button data-service="perimetro"><svg><use href="#i-shield"/></svg><span>Proteção perimetral</span><b>+</b></button>
-        <button data-service="acesso"><svg><use href="#i-key"/></svg><span>Controle de acesso</span><b>+</b></button>
-        <button data-service="portao"><svg><use href="#i-gate"/></svg><span>Automatização de portões</span><b>+</b></button>
-        <button data-service="interfone"><svg><use href="#i-intercom"/></svg><span>Interfones e vídeo-porteiros</span><b>+</b></button>
+    <section id="solucoes" class="services gallery-story stage" data-track="services" aria-labelledby="services-title">
+      <div class="story-pin"><div class="service-scene wrap">
+        <div class="service-intro reveal"><p class="eyebrow"><i></i> Soluções integradas</p><h2 id="services-title">A proteção começa <em>no projeto.</em></h2>
+          <p class="story-lead">Da primeira barreira no muro à imagem de quem toca a campainha, cada equipamento tem um papel.</p>
+          <div class="service-progress" aria-hidden="true"><span>01</span><i></i><span>06</span></div>
+        </div>
+        <div class="service-deck" aria-label="Seis soluções de segurança">
+              <article class="service-slide" data-card-hit data-slide="0" aria-labelledby="title-cftv">
+                <div class="service-object" data-card-3d>
+                  <div class="service-plane"><img class="service-art" src="assets/servico-cftv.webp" alt="Câmera de segurança instalada na fachada" loading="lazy" width="756" height="504"></div>
+                  <div class="service-label" data-depth="32"><div class="service-glass" data-glass>
+                    <h3 id="title-cftv">Câmeras e videomonitoramento</h3><p>Os pontos de entrada e circulação no mesmo campo de visão.</p>
+                    <span class="service-action" aria-hidden="true">Ver detalhes <span aria-hidden="true">＋</span></span>
+                  </div></div>
+                </div>
+              <button class="service-trigger" data-service="cftv" aria-label="Ver detalhes de câmeras e videomonitoramento"></button>
+              </article>
+              <article class="service-slide" data-card-hit data-slide="1" aria-labelledby="title-alarme">
+                <div class="service-object" data-card-3d>
+                  <div class="service-plane"><img class="service-art" src="assets/servico-alarme.webp" alt="Teclado e sensor de um sistema de alarme" loading="lazy" width="756" height="504"></div>
+                  <div class="service-label" data-depth="32"><div class="service-glass" data-glass>
+                    <h3 id="title-alarme">Alarmes de segurança</h3><p>Sensores identificam movimentações nas áreas que o projeto define.</p>
+                    <span class="service-action" aria-hidden="true">Ver detalhes <span aria-hidden="true">＋</span></span>
+                  </div></div>
+                </div>
+              <button class="service-trigger" data-service="alarme" aria-label="Ver detalhes de alarmes de segurança"></button>
+              </article>
+              <article class="service-slide" data-card-hit data-slide="2" aria-labelledby="title-perimetro">
+                <div class="service-object" data-card-3d>
+                  <div class="service-plane"><img class="service-art" src="assets/servico-perimetro.webp" alt="Fios de proteção perimetral sobre um muro" loading="lazy" width="756" height="504"></div>
+                  <div class="service-label" data-depth="32"><div class="service-glass" data-glass>
+                    <h3 id="title-perimetro">Proteção perimetral</h3><p>A primeira linha de proteção acompanha os limites do terreno.</p>
+                    <span class="service-action" aria-hidden="true">Ver detalhes <span aria-hidden="true">＋</span></span>
+                  </div></div>
+                </div>
+              <button class="service-trigger" data-service="perimetro" aria-label="Ver detalhes de proteção perimetral"></button>
+              </article>
+              <article class="service-slide" data-card-hit data-slide="3" aria-labelledby="title-acesso">
+                <div class="service-object" data-card-3d>
+                  <div class="service-plane"><img class="service-art" src="assets/servico-acesso.webp" alt="Leitor de acesso eletrônico junto à entrada" loading="lazy" width="756" height="504"></div>
+                  <div class="service-label" data-depth="32"><div class="service-glass" data-glass>
+                    <h3 id="title-acesso">Controle de acesso</h3><p>Cada entrada começa com a identificação de quem chega.</p>
+                    <span class="service-action" aria-hidden="true">Ver detalhes <span aria-hidden="true">＋</span></span>
+                  </div></div>
+                </div>
+              <button class="service-trigger" data-service="acesso" aria-label="Ver detalhes de controle de acesso"></button>
+              </article>
+              <article class="service-slide" data-card-hit data-slide="4" aria-labelledby="title-portao">
+                <div class="service-object" data-card-3d>
+                  <div class="service-plane"><img class="service-art" src="assets/servico-portao.webp" alt="Ajuste do motor e da cremalheira de um portão" loading="lazy" width="756" height="504"></div>
+                  <div class="service-label" data-depth="32"><div class="service-glass" data-glass>
+                    <h3 id="title-portao">Automatização de portões</h3><p>A força do motor e o curso do portão acompanham a rotina do imóvel.</p>
+                    <span class="service-action" aria-hidden="true">Ver detalhes <span aria-hidden="true">＋</span></span>
+                  </div></div>
+                </div>
+              <button class="service-trigger" data-service="portao" aria-label="Ver detalhes de automatização de portões"></button>
+              </article>
+              <article class="service-slide" data-card-hit data-slide="5" aria-labelledby="title-interfone">
+                <div class="service-object" data-card-3d>
+                  <div class="service-plane"><img class="service-art" src="assets/servico-interfone.webp" alt="Vídeo-porteiro instalado junto à porta" loading="lazy" width="756" height="504"></div>
+                  <div class="service-label" data-depth="32"><div class="service-glass" data-glass>
+                    <h3 id="title-interfone">Interfones e vídeo-porteiros</h3><p>Converse com a visita e veja quem está à porta antes de abrir.</p>
+                    <span class="service-action" aria-hidden="true">Ver detalhes <span aria-hidden="true">＋</span></span>
+                  </div></div>
+                </div>
+              <button class="service-trigger" data-service="interfone" aria-label="Ver detalhes de interfones e vídeo-porteiros"></button>
+              </article>
+        </div>
       </div></div>
     </section>
-    <section id="ambientes" class="section environments stage" data-track="environments">
-      <div class="env-picture"><img id="environment-img" src="assets/acesso.webp" alt="Entrada residencial com controle de acesso, imagem ilustrativa" loading="lazy"><div></div></div>
-      <div class="wrap env-inner"><div class="env-copy reveal"><p class="eyebrow"><i></i> Aplicações</p><h2>Um olhar para<br><em>cada espaço.</em></h2><div class="env-switch" role="group" aria-label="Escolher ambiente"><button data-env="residencia" aria-pressed="true">Residência</button><button data-env="condominio" aria-pressed="false">Condomínio</button><button data-env="comercio" aria-pressed="false">Comércio</button><button data-env="industria" aria-pressed="false">Indústria</button></div><p class="env-text" id="env-text" aria-live="polite">Veja quem chegou, converse pelo interfone e controle a abertura do portão da sua casa.</p></div>
-      <small class="photo-note">Imagem ilustrativa</small></div>
+    <section id="ambientes" class="environment-story stage" data-track="environments" aria-label="Segurança em quatro ambientes">
+      <div class="story-pin env-pin">
+        <article class="env-chapter" aria-labelledby="env-title-0">
+          <div class="env-image"><div class="env-drift"><img src="assets/acesso.webp" data-parallax=".35" alt="Terminal de acesso na entrada de uma residência, imagem ilustrativa" loading="lazy"></div></div>
+          <div class="env-vignette"></div><div class="env-type wrap"><p class="eyebrow"><i></i> Residência</p><h2 id="env-title-0">Veja quem chegou<br><em>antes de abrir.</em></h2><p class="env-message">O vídeo-porteiro leva a entrada da sua casa até você. Converse com a visita e decida quando liberar o portão.</p></div>
+        </article>
+        <article class="env-chapter" aria-labelledby="env-title-1">
+          <div class="env-image"><div class="env-drift"><img src="assets/ambiente-condominio.webp" data-parallax=".35" alt="Entrada de um condomínio, imagem ilustrativa" loading="lazy"></div></div>
+          <div class="env-vignette"></div><div class="env-type wrap"><p class="eyebrow"><i></i> Condomínio</p><h2 id="env-title-1">Uma portaria,<br><em>muitas rotinas.</em></h2><p class="env-message">Moradores, visitantes e entregas passam pelo mesmo endereço. Controle de acesso e câmeras ajudam a organizar esse fluxo.</p></div>
+        </article>
+        <article class="env-chapter" aria-labelledby="env-title-2">
+          <div class="env-image"><div class="env-drift"><img src="assets/ambiente-comercial.webp" data-parallax=".35" alt="Interior de um estabelecimento comercial, imagem ilustrativa" loading="lazy"></div></div>
+          <div class="env-vignette"></div><div class="env-type wrap"><p class="eyebrow"><i></i> Comércio</p><h2 id="env-title-2">A loja fecha.<br><em>O olhar continua.</em></h2><p class="env-message">Durante o expediente, acompanhe a circulação. Depois da última venda, câmeras e alarmes ajudam a cuidar do espaço.</p></div>
+        </article>
+        <article class="env-chapter" aria-labelledby="env-title-3">
+          <div class="env-image"><div class="env-drift"><img src="assets/ambiente-industrial.webp" data-parallax=".35" alt="Galpão industrial com área de circulação, imagem ilustrativa" loading="lazy"></div></div>
+          <div class="env-vignette"></div><div class="env-type wrap"><p class="eyebrow"><i></i> Indústria</p><h2 id="env-title-3">Do portão ao <em>galpão.</em></h2><p class="env-message">A entrada de veículos, o perímetro e as áreas operacionais fazem parte do mesmo projeto de segurança.</p></div>
+        </article>
+        <div class="env-meter wrap" aria-hidden="true"><span><i></i>Residência</span><span><i></i>Condomínio</span><span><i></i>Comércio</span><span><i></i>Indústria</span></div>
+      </div>
     </section>
     <section id="projetos" class="section projects stage" data-track="projects">
       <div class="wrap"><div class="project-heading reveal"><p class="eyebrow"><i></i> Galeria de projetos</p><h2>Segurança <em>na prática.</em></h2><p>Dois detalhes de instalações apresentados pela JJ.</p></div>
         <div class="gallery">
-          <button class="project-card reveal" data-project="interfone"><span class="project-img"><img src="assets/projeto-interfone.webp" loading="lazy" alt="Detalhe da instalação de interfone"></span><span class="project-caption"><span><small>Comunicação residencial</small>Instalação de interfone</span><b aria-label="Ampliar foto">＋</b></span></button>
-          <button class="project-card reveal" data-project="portao"><span class="project-img"><img src="assets/projeto-portao.webp" loading="lazy" alt="Portão automático de garagem"></span><span class="project-caption"><span><small>Automação residencial</small>Portão de garagem</span><b aria-label="Ampliar foto">＋</b></span></button>
+          <button class="project-card reveal" data-card-3d data-project="interfone"><span class="project-img" data-depth="16"><img src="assets/projeto-interfone.webp" loading="lazy" alt="Detalhe da instalação de interfone"></span><span class="project-caption" data-depth="28"><span><small>Comunicação residencial</small>Instalação de interfone</span><b aria-label="Ampliar foto">＋</b></span></button>
+          <button class="project-card reveal" data-card-3d data-project="portao"><span class="project-img" data-depth="16"><img src="assets/projeto-portao.webp" loading="lazy" alt="Portão automático de garagem"></span><span class="project-caption" data-depth="28"><span><small>Automação residencial</small>Portão de garagem</span><b aria-label="Ampliar foto">＋</b></span></button>
         </div>
       </div>
     </section>
     <section id="sobre" class="section about stage" data-track="about">
-      <div class="about-image"><img src="assets/tecnico-acesso.webp" alt="Técnico trabalhando em um terminal de acesso" loading="lazy"></div>
+      <div class="about-image"><div class="about-float" data-parallax=".35"><img src="assets/tecnico-acesso.webp" alt="Técnico trabalhando em um terminal de acesso" loading="lazy"></div></div>
       <div class="wrap about-inner"><div class="about-copy reveal"><p class="eyebrow"><i></i> A JJ Segurança Eletrônica</p><h2>Quem instala,<br><em>acompanha.</em></h2><p>Há mais de cinco anos, a JJ planeja, instala e moderniza sistemas de segurança em Niterói e São Gonçalo. O trabalho continua na configuração, na orientação de uso e no suporte pós-instalação.</p><a href="#manutencao" class="text-link">Conheça a manutenção</a></div></div>
     </section>
-    <section id="central" class="section central" data-track="dock">
-      <div class="wrap central-inner"><div><p class="eyebrow"><i></i> Projeto integrado</p><h2>Do detalhe ao<br><em>imóvel inteiro.</em></h2><p>Explore como três sistemas podem trabalhar juntos no mesmo ambiente.</p></div>
-        <div class="plan-box" id="plan-box"><div class="plan-top"><span>Planta ilustrativa</span><span class="plan-state"><i class="signal"></i>Sistemas integrados</span></div>
-          <div class="plan-map"><svg viewBox="0 0 520 255" aria-label="Esquema ilustrativo de um imóvel" role="img"><defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#796f65" stroke-opacity=".19" stroke-width=".8"/></pattern></defs><rect width="520" height="255" fill="url(#grid)"/><g class="plan-walls" fill="none" stroke="#b2a493" stroke-width="3"><path d="M65 45H451V209H329M294 209H65ZM165 45V138H65M165 138H242M277 138H451M338 45V138M294 138V209"/><path d="M66 53H444V202H329M294 202H72V50M173 49V130H239M345 51V129" stroke-width="1"/><path d="M295 209a34 34 0 0 1 34-34v34M240 138a36 36 0 0 1 36-36v36M337 91a27 27 0 0 0-27-27v27" stroke-width="1"/><g stroke-width="1.4"><rect x="87" y="66" width="50" height="42"/><rect x="89" y="68" width="18" height="10"/><rect x="112" y="68" width="20" height="10"/><rect x="359" y="63" width="66" height="23"/><rect x="359" y="93" width="33" height="19"/><rect x="88" y="155" width="70" height="25"/><rect x="96" y="160" width="54" height="15"/></g></g><g class="plan-network" fill="none" stroke="#e6b97d" stroke-width="2"><path pathLength="1" d="M439 36V25H267V107H75V49M267 107V185H318V209M267 107H413V198H439"/></g><g class="plan-coverage"><path d="M75 49l125 21-60 61zM439 198l-126-18 52-67z" fill="#d0ac70" opacity=".3"/><path d="M76 47H439V200H76Z" fill="none" stroke="#d58473" stroke-width="2" stroke-dasharray="5 6"/></g></svg>
-            <button class="pin pin-a" data-zone="cftv" aria-label="Explorar videomonitoramento" aria-pressed="true"></button><button class="pin pin-b" data-zone="acesso" aria-label="Explorar controle de acesso" aria-pressed="false"></button><button class="pin pin-c" data-zone="perimetro" aria-label="Explorar perímetro" aria-pressed="false"></button>
-          </div><div class="plan-detail" aria-live="polite"><strong id="zone-title">Videomonitoramento</strong><span id="zone-text">Câmeras acompanham entradas e áreas de circulação.</span></div>
-        </div></div>
-    </section>
+    <div class="signal-journey">
+      <div class="camera-arrival" aria-hidden="true"><div class="mount-bay"></div><div id="camera-anchor"></div></div>
+      <svg class="cable-bed" aria-hidden="true"><defs><linearGradient id="copper" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#ad7860"/><stop offset=".48" stop-color="#572b28"/><stop offset="1" stop-color="#c19369"/></linearGradient></defs><g class="cable cable-left" data-side="left"><path class="cable-shadow" pathLength="1"/><path class="cable-sheath" pathLength="1"/><path class="cable-edge" pathLength="1"/><path class="cable-thread" pathLength="1"/><g class="cable-plug"><rect x="-13" y="-5" width="18" height="10" rx="2"/><path d="M-12 -4v8m3 -8v8m3 -8v8"/><rect class="plug-tip" x="3" y="-3" width="7" height="6" rx="1"/></g></g><g class="cable cable-right" data-side="right"><path class="cable-shadow" pathLength="1"/><path class="cable-sheath" pathLength="1"/><path class="cable-edge" pathLength="1"/><path class="cable-thread" pathLength="1"/><g class="cable-plug"><rect x="-13" y="-5" width="18" height="10" rx="2"/><path d="M-12 -4v8m3 -8v8m3 -8v8"/><rect class="plug-tip" x="3" y="-3" width="7" height="6" rx="1"/></g></g></svg>
+      <section id="central" class="studio-story" aria-labelledby="studio-title">
+        <div class="story-pin studio-pin">
+          <div class="studio-intro wrap"><p class="eyebrow"><i></i> Projeto integrado</p><h2 id="studio-title">Do detalhe ao <em>imóvel inteiro.</em></h2></div>
+          <div class="laptop-set"><div id="notebook-host">
+            <svg id="property-plan" class="property-plan" role="img" aria-labelledby="plan-name plan-description" viewBox="0 0 520 255" preserveAspectRatio="xMidYMid meet">
+              <title id="plan-name">Planta ilustrativa de um imóvel</title>
+              <desc id="plan-description">Uma planta residencial mostra as câmeras nas extremidades, o controle de acesso na entrada e a proteção no contorno do terreno.</desc>
+              <defs>
+                <pattern id="plan-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#93aa96" opacity=".15" stroke-width=".45"/></pattern>
+                <pattern id="plan-stone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0v5" stroke="#9e9679" stroke-width=".65" opacity=".42"/></pattern>
+                <pattern id="plan-tile" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#8d9283" stroke-width=".45" opacity=".36"/></pattern>
+                <pattern id="plan-wood" width="18" height="9" patternUnits="userSpaceOnUse"><path d="M0 9h18M6 0v9" stroke="#b3a17e" opacity=".24" fill="none" stroke-width=".45"/></pattern>
+                <radialGradient id="field-a" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(75 49) scale(140)"><stop stop-color="#f5cc83" stop-opacity=".36"/><stop offset=".6" stop-color="#e3ba79" stop-opacity=".12"/><stop offset="1" stop-color="#e3ba79" stop-opacity=".02"/></radialGradient>
+                <radialGradient id="field-b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(439 198) scale(138)"><stop stop-color="#f2c381" stop-opacity=".34"/><stop offset="1" stop-color="#deae73" stop-opacity=".025"/></radialGradient>
+                <g id="plan-tree" fill="#24372d" stroke="#76806b" stroke-width=".65"><path d="M-12-3q-2-6 4-8 1-5 6-3 6-3 8 3 7-1 6 5 5 4 0 9 0 7-7 6-5 5-10 1-7 0-7-6-4-4 0-7z"/><path d="m-7 4 7-5 5-5m-5 5 6 4M0-1l-4-5" fill="none" opacity=".55"/></g>
+              </defs>
+              <rect x="-120" y="-90" width="770" height="450" fill="url(#plan-grid)"/>
+              <g class="blueprint-drawing">
+                <g opacity=".67"><use href="#plan-tree" transform="translate(41 64)"/><use href="#plan-tree" transform="translate(42 175) scale(.8)"/><use href="#plan-tree" transform="translate(474 95) scale(1.13)"/><use href="#plan-tree" transform="translate(473 176) scale(.78)"/></g>
+                <g stroke="#a4a58c" stroke-width=".6" fill="none" opacity=".65"><path d="M62 29h391M65 24v15m101-15v15m172-15v15m113-15v15M466 42v168m-7-164h12m-12 92h12m-12 71h12M63 222h230m38 0h121m-387-6v11m229-11v11m36-11v11m121-11v11"/><path d="m62 32 6-6m95 6 6-6m166 6 6-6m107 6 6-6m9 23 6-6m-6 98 6-6m-6 77 6-6"/></g>
+                <g><path d="M65 45h386v164H65z" fill="#21322d"/><path d="M72 51h92v80H72zM73 143h218v58H73z" fill="url(#plan-wood)"/><path d="M345 51h99v79h-99zM300 143h144v58H300z" fill="url(#plan-tile)"/><path d="M65 45h386v164h-7V52H72v150h222v7H65z" fill="url(#plan-stone)"/></g>
+                <g class="plan-walls" stroke="#ccbfa6" fill="none" stroke-linecap="square" stroke-width="2">
+                  <path d="M65 45H451V209H329M294 209H65V45M165 45V138H65M165 138H242M277 138H451M338 45V138M294 138V209"/>
+                  <path d="M72 52H444V202H329M294 202H72V52M172 52V132H239M344 52V132M300 143V202M278 143H444" stroke-width=".8"/>
+                  <g class="glazing" stroke="#a5c8c4" stroke-width="1.2"><path d="M88 45h51m-51 4h51m54-4h83m-83 4h83m82-4h61m-61 4h61M65 157v29m5-29v29m381-96v29m-5-29v29m-272 90h71m-71-4h71m112 4h47m-47-4h47"/></g>
+                  <g stroke="#afab90" stroke-width=".8"><path d="M295 209a34 34 0 0 1 34-34v34M241 138a36 36 0 0 1 36-36v36M338 91a27 27 0 0 0-27-27v27"/><path d="M329 175v34M277 102v36" stroke-width="1.5"/></g>
+                </g>
+                <g class="plan-furniture" stroke="#a6a590" stroke-width="1" fill="#2b3931">
+                  <rect x="87" y="66" width="50" height="46" rx="2"/><rect x="89" y="68" width="21" height="11" rx="2"/><rect x="113" y="68" width="21" height="11" rx="2"/><path d="M87 83h50m-49 3h48" fill="none"/><rect x="76" y="67" width="7" height="11"/><rect x="141" y="67" width="9" height="11"/>
+                  <path d="M351 56h85v28h-16V69h-69z"/><rect x="361" y="59" width="15" height="7" rx="1.4"/><rect x="378" y="59" width="11" height="7" rx="1"/><g fill="none"><circle cx="427" cy="61" r="2.3"/><circle cx="433" cy="61" r="2.3"/><circle cx="427" cy="68" r="2.3"/><circle cx="433" cy="68" r="2.3"/></g>
+                  <rect x="360" y="89" width="42" height="26" rx="3"/><path d="M367 87v-3h9v3m7 0v-3h9v3m-25 30v3h9v-3m7 0v3h9v-3M358 96h-3v11h3m46-11h3v11h-3" fill="none"/>
+                  <rect x="85" y="156" width="63" height="26" rx="2"/><rect x="89" y="158" width="55" height="17" rx="2"/><path d="M115 158v17m-29 4h61"/><rect x="100" y="186" width="30" height="11" rx="3"/>
+                  <path d="M193 60h31v8h-31zM218 68h6v28h-6z"/><rect x="248" y="75" width="37" height="14" rx="3"/><path d="M252 72v-3h10v3m7 0v-3h10v3m-27 19v3h10v-3m7 0v3h10v-3" fill="none"/>
+                  <rect x="366" y="156" width="62" height="31" rx="3"/><rect x="372" y="160" width="47" height="23" rx="1"/><path d="M386 160v23m18-23v23" opacity=".6"/>
+                </g>
+                <g class="plan-network" fill="none" stroke="#d5af77" stroke-width="1.35" stroke-linejoin="round"><path pathLength="1" d="M75 49V39H267V107H318V201M267 107H413V198H439"/></g>
+                <g class="plan-coverage">
+                  <g class="camera-coverage"><path d="M75 49l112 18a114 114 0 0 1-55 51z" fill="url(#field-a)"/><path d="M439 198l-114-17a115 115 0 0 1 47-62z" fill="url(#field-b)"/><path d="M75 49l112 18m-112-18 57 69m307 80-114-17m114 17-67-79" fill="none" stroke="#d9ba7e" opacity=".6" stroke-width=".65"/></g>
+                  <path class="perimeter-line" pathLength="1" d="M57 36H459V217H57Z" fill="none" stroke="#d89a85" stroke-width="1.2"/>
+                </g>
+                <g class="plan-nodes" fill="#e9c895" stroke="#223129" stroke-width="1.2"><circle cx="75" cy="49" r="3.5"/><circle cx="318" cy="201" r="3.5"/><circle cx="439" cy="198" r="3.5"/><rect x="264" y="104" width="6" height="6" rx="1" transform="rotate(45 267 107)"/></g>
+                <g class="plan-door" fill="none" stroke="#e8b477"><path d="M295 208a33 33 0 0 1 33-33v33" stroke-width="1.7"/><circle cx="318" cy="201" r="7.5" stroke-width=".8"/></g>
+                <circle class="plan-signal" r="2.1" fill="#fff3cf" stroke="#e1be80" stroke-width=".65"/>
+              </g>
+            </svg>
+          </div></div>
+          <div class="plan-caption" aria-label="Sistemas da planta ilustrativa">
+            <p><strong>Videomonitoramento</strong><span>Câmeras acompanham entradas e áreas de circulação.</span></p>
+            <p><strong>Controle de acesso</strong><span>Um terminal identifica quem solicita a entrada no imóvel.</span></p>
+            <p><strong>Proteção perimetral</strong><span>A proteção acompanha os limites do terreno.</span></p>
+          </div>
+        </div>
+      </section>
+    </div>
     <section id="manutencao" class="section maintenance light"><div class="wrap maint-grid">
-      <figure><img src="assets/tecnico-camera.webp" loading="lazy" alt="Ajuste técnico de uma câmera na fachada"><figcaption>Manutenção &amp; suporte técnico</figcaption></figure>
+      <figure data-card-3d><img data-depth="12" src="assets/tecnico-camera.webp" loading="lazy" alt="Ajuste técnico de uma câmera na fachada"><figcaption data-glass data-depth="22">Manutenção &amp; suporte técnico</figcaption></figure>
       <div><p class="eyebrow"><i></i> Cuidado contínuo</p><h2>Proteção também<br>se <em>mantém.</em></h2><p>Manutenção preventiva e corretiva, avaliação técnica e acompanhamento depois da instalação. Os planos são personalizados, com prioridade para clientes com contrato.</p><a class="button dark" target="_blank" rel="noopener" href="https://wa.me/5521971432725?text=Ol%C3%A1%21%20Quero%20conhecer%20os%20planos%20de%20manuten%C3%A7%C3%A3o.">Conhecer os planos <svg aria-hidden="true"><use href="#i-chat"/></svg></a><small>Atendimento emergencial conforme disponibilidade e condições contratadas.</small></div>
     </div></section>
     <aside class="partners light"><div class="wrap"><details><summary>Fabricantes que fazem parte dos projetos</summary><div class="partners-list"><img src="assets/marcas/intelbras.webp" alt="Intelbras" loading="lazy"><img src="assets/marcas/hikvision.webp" alt="Hikvision" loading="lazy"><img src="assets/marcas/control-id.webp" alt="Control iD" loading="lazy"><img src="assets/marcas/garen.webp" alt="Garen" loading="lazy"><img src="assets/marcas/ppa.webp" alt="PPA" loading="lazy"><img src="assets/marcas/peccinin.webp" alt="Peccinin" loading="lazy"><img src="assets/marcas/nice.webp" alt="Nice" loading="lazy"><img src="assets/marcas/furukawa.webp" alt="Furukawa" loading="lazy"><img src="assets/marcas/megatron.webp" alt="Megatron" loading="lazy"><img src="assets/marcas/condutti.webp" alt="Condutti" loading="lazy"><img src="assets/marcas/soho-plus.webp" alt="Soho Plus" loading="lazy"><img src="assets/marcas/jfl-alarmes.webp" alt="JFL Alarmes" loading="lazy"><img src="assets/marcas/motorola.webp" alt="Motorola" loading="lazy"></div></details></div></aside>
